@@ -44,8 +44,8 @@ import {
 } from '../storage/persistence'
 import { validateSnapshot } from '../storage/validate-snapshot'
 import { voidEmptyTestPages } from './repair-empty-pages'
-import { blokkenReach, planBlokkenItem } from './blokken-plan'
-import type { Rung } from '../generators/blokken'
+import { blokkenReach, knownTables, planBlokkenItem } from './blokken-plan'
+import { blokkenUnits, type Rung } from '../generators/blokken'
 
 import { DEFAULT_TABLES, TABLES, tableKnown } from '../generators/multiplication-facts'
 import type { ProeftoetsGroupResult, SessionResult } from '../domain/practice-types'
@@ -127,6 +127,8 @@ export class LearnerStore {
   private pendingSibling: { skillId: SkillId; tier: ScaffoldTier; usageId: string; variant?: string } | null = null
   /** Delen met blokken: how far her ladders reach this session (set at its start). */
   blokkenReach: Rung = 2
+  /** Delen met blokken: the tables she knows, preferred as divisors this session. */
+  blokkenTables: number[] = []
   /** Lesson practice: the lesson whose skills this session draws from. */
   lessonId: string | null = null
   /** Practice test in progress (or just finished, for the summary). */
@@ -419,6 +421,7 @@ export class LearnerStore {
     this.lastSelectionExplanation = ''
     this.selectedTables = [...DEFAULT_TABLES]
     this.blokkenReach = 2
+    this.blokkenTables = []
   }
 
   private capturePractice(): void {
@@ -431,7 +434,7 @@ export class LearnerStore {
     }
     this.snapshot.practice = {
       ...(this.practiceMode === 'blokken'
-        ? { mode: 'lesson' as const, track: 'blokken' as const, blokkenReach: this.blokkenReach }
+        ? { mode: 'lesson' as const, track: 'blokken' as const, blokkenReach: this.blokkenReach, blokkenTables: this.blokkenTables }
         : { mode: this.practiceMode }),
       selectedTables: this.selectedTables, lessonId: this.lessonId,
       proeftoetsId: this.proeftoets?.id ?? null, proeftoetsResults: this.proeftoetsResults,
@@ -446,7 +449,10 @@ export class LearnerStore {
     const trace = this.usage.activeExercise
     if (!saved || !this.usage.currentPractice) return
     this.practiceMode = saved.track === 'blokken' ? 'blokken' : saved.mode
-    if (saved.track === 'blokken') this.blokkenReach = Math.max(1, Math.min(5, Math.round(Number(saved.blokkenReach) || 2))) as Rung
+    if (saved.track === 'blokken') {
+      this.blokkenReach = Math.max(1, Math.min(5, Math.round(Number(saved.blokkenReach) || 2))) as Rung
+      this.blokkenTables = Array.isArray(saved.blokkenTables) ? saved.blokkenTables.filter((n) => Number.isInteger(n) && n >= 2 && n <= 10) : []
+    }
     this.selectedTables = saved.selectedTables
     this.lessonId = saved.lessonId
     this.proeftoets = saved.proeftoetsId ? proeftoetsById(saved.proeftoetsId) : null
@@ -564,7 +570,10 @@ export class LearnerStore {
     this.sessionResults = []
     this.sessionRecentSkills = []
     this.pendingSibling = null
-    if (mode === 'blokken') this.blokkenReach = blokkenReach(this.snapshot.skills)
+    if (mode === 'blokken') {
+      this.blokkenReach = blokkenReach(this.snapshot.skills)
+      this.blokkenTables = knownTables(this.snapshot.skills)
+    }
     this.usage.currentPractice = {
       id: `practice-${randomSeed()}`, startedAt: new Date(this.clock.now()).toISOString(), endedAt: null,
       mode, lessonId: this.lessonId, proeftoetsId: this.proeftoets?.id ?? null,
@@ -588,7 +597,7 @@ export class LearnerStore {
     this.pendingSibling = null
     const lesson = this.practiceMode === 'lesson' && this.lessonId ? lessonById(this.lessonId) : null
     const blokken = this.practiceMode === 'blokken'
-    const planned = blokken && !sibling ? planBlokkenItem(this.sessionItemsDone, this.blokkenReach) : null
+    const planned = blokken && !sibling ? planBlokkenItem(this.sessionItemsDone, this.blokkenReach, this.blokkenTables) : null
     // A route variant (Delen met blokken) asks the generator for its own item shape.
     const variant = sibling ? sibling.variant : planned?.variant
     const selection = sibling ? {
@@ -656,7 +665,13 @@ export class LearnerStore {
             : 'harder'
 
     let exercise: GeneratedExercise | null = null
-    for (let attempt = 0; attempt < 6 && !exercise; attempt++) {
+    // Delen met blokken: no sum (20/5) or Blokkie question that was in one of
+    // the last 20 items, in any item kind. The sums are few, so try longer and
+    // otherwise keep the candidate that repeats least.
+    const recentUnits = new Set(this.snapshot.recentExerciseFingerprints.slice(-20).flatMap(blokkenUnits))
+    const attempts = blokken ? 16 : 6
+    let best: { exercise: GeneratedExercise; repeats: number } | null = null
+    for (let attempt = 0; attempt < attempts && !exercise; attempt++) {
       try {
         // S3 is the test format: a block of book-format items without help.
         // A blokken ladder is already a page of its own: never a block.
@@ -668,12 +683,19 @@ export class LearnerStore {
           primarySkillId: selection.skillId,
           ...(variant ? { variant } : {}),
         })
+        if (blokken) {
+          const repeats = blokkenUnits(candidate.fingerprint).filter((u) => recentUnits.has(u)).length
+          if (!best || repeats < best.repeats) best = { exercise: candidate, repeats }
+          if (repeats === 0) exercise = candidate
+          continue
+        }
         const repeated = this.snapshot.recentExerciseFingerprints.slice(-20).includes(candidate.fingerprint)
         if (!repeated || attempt === 5) exercise = candidate
       } catch {
         // Constraint failure: fresh seed, try again.
       }
     }
+    exercise ??= best?.exercise ?? null
     if (!exercise) {
       // Constraint failures are rare; retry the SAME skill with safe support
       // settings rather than silently switching skills (which would misroute
@@ -912,6 +934,8 @@ export class LearnerStore {
       'Welke maat, sprong of plek hoort bij dit onderdeel?',
       'Bekijk het plaatje: wat blijft hetzelfde?',
     ]
+    const step = session.exercise.steps[session.work.stepIndex]!
+    if (step.hintsNl?.length) return this.requestStepHint(session, step.id, step.hintsNl, checkpoint)
     const specific = session.exercise.hintsNl ?? []
     const ladder = [...specific, ...generic].slice(0, 3)
     while (ladder.length < 3) ladder.push(generic[ladder.length]!)
@@ -933,6 +957,41 @@ export class LearnerStore {
     }
     if (checkpoint) this.persist()
     return ladder[session.hintLevel - 1]!
+  }
+
+  /**
+   * Hints of a step with its own ladder: they count per step, so the second
+   * rung of a ladder starts at its own first hint. The item's hintLevel
+   * follows the highest step level (help used, answer revealed).
+   */
+  private requestStepHint(session: ExerciseSessionState, stepId: string, hints: string[], checkpoint: boolean): string {
+    const levels = session.stepHintLevels ?? {}
+    const level = levels[stepId] ?? 0
+    const ladder = hints.slice(0, 3)
+    if (level >= 4) return 'Hier zie je het antwoord.'
+    if (level > 0 && this.hintWaitMs() > 0) return ladder[Math.min(level, ladder.length) - 1]!
+    const next = level >= ladder.length ? 4 : level + 1
+    session.stepHintLevels = { ...levels, [stepId]: next }
+    session.hintLevel = Math.max(session.hintLevel, next)
+    session.lastHintAt = new Date(this.clock.now()).toISOString()
+    this.recorder?.hint(next, stepId)
+    if (next >= 4) {
+      session.revealedAt ??= session.lastHintAt
+      session.evidenceWeight = EVIDENCE_WEIGHTS.revealed
+      if (checkpoint) this.persist()
+      return 'Hier zie je het antwoord.'
+    }
+    session.evidenceWeight = Math.min(session.evidenceWeight, EVIDENCE_WEIGHTS.scaffoldedPrediction)
+    if (checkpoint) this.persist()
+    return ladder[next - 1]!
+  }
+
+  /** The hint level the view shows: the open step's own, or the item's. */
+  visibleHintLevel(): number {
+    const session = this.currentSession
+    if (!session) return 0
+    const step = session.exercise.steps[session.work.stepIndex]
+    return step?.hintsNl?.length ? session.stepHintLevels?.[step.id] ?? 0 : session.hintLevel
   }
 
   /** Milliseconds until the next hint can be shown (0 = now). */

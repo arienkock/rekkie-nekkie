@@ -1,17 +1,23 @@
 /**
- * Delen met blokken visuals (docs/division-blocks-practice.md).
+ * Delen met blokken visuals (docs/division-blocks-practice.md). Support
+ * fades from blocks to numbers:
  *
- * BlockTowers: N blocks and towers of d. She builds towers herself (one at a
- * time, or ten at once as a chest) until fewer than d blocks are left: that
- * is the rest. Building is a manipulative, not an answer: nothing she taps
- * here is evidence.
+ * BlockTowers (S0): towers of d blocks, each labelled with its
+ * multiplication (1 × 5 = 5, 2 × 5 = 10 …), so the towers are read with the
+ * table, not counted block by block. Ten towers become a chest (10 × d).
  *
- * Blokkie: an original block character who is learning to divide too and
- * asks her to explain.
+ * TimesStrip (S1, and S2 after a hint): no blocks, the table of d. She taps
+ * the product she thinks fits; it says whether it fits in N. The rest is
+ * left to her.
+ *
+ * FactFamily: the house of a fact family (N on the roof, a and b below)
+ * with its four sums: 4 × 5 = 20, 5 × 4 = 20, 20 : 5 = 4, 20 : 4 = 5.
+ *
+ * Blokkie: an original block character who asks her to explain.
+ *
+ * Nothing tapped here is evidence: answers go through the answer inputs.
  */
 import { useState, type ReactElement } from 'react'
-
-type TowerMode = 'guided' | 'build' | 'pile' | 'built'
 
 /** Above this many loose blocks the pile is drawn in part, with its number. */
 const PILE_DRAWN = 90
@@ -20,19 +26,22 @@ function Block({ material, small = false }: { material: string; small?: boolean 
   return <span className={`mc-block mc-${material}${small ? ' mc-small' : ''}`} aria-hidden />
 }
 
-function Tower({ size, material }: { size: number; material: string }) {
+function Tower({ size, material, k }: { size: number; material: string; k: number }) {
   return (
-    <span className="mc-tower" aria-hidden>
-      {Array.from({ length: size }, (_, i) => <Block key={i} material={material} />)}
+    <span className="mc-tower-wrap">
+      <span className="mc-tower" aria-hidden>
+        {Array.from({ length: size }, (_, i) => <Block key={i} material={material} />)}
+      </span>
+      <span className="mc-times"><span>{k} × {size}</span><strong>{k * size}</strong></span>
     </span>
   )
 }
 
-function Chest({ size }: { size: number }) {
+function Chest({ size, k }: { size: number; k: number }) {
   return (
-    <span className="mc-chest-wrap">
+    <span className="mc-tower-wrap">
       <span className="mc-chest" aria-hidden />
-      <span className="mc-caption">10 torens<br />{10 * size} blokken</span>
+      <span className="mc-times"><span>{k} × {size}</span><strong>{k * size}</strong></span>
     </span>
   )
 }
@@ -41,11 +50,9 @@ function Pile({ count, material }: { count: number; material: string }) {
   const drawn = Math.min(count, PILE_DRAWN)
   const small = count > 40
   return (
-    <div className="mc-pile">
-      <div className={`mc-pile-blocks${small ? ' small' : ''}`}>
-        {Array.from({ length: drawn }, (_, i) => <Block key={i} material={material} small={small} />)}
-        {count > drawn && <span className="mc-more">+ nog {count - drawn}</span>}
-      </div>
+    <div className={`mc-pile-blocks${small ? ' small' : ''}`}>
+      {Array.from({ length: drawn }, (_, i) => <Block key={i} material={material} small={small} />)}
+      {count > drawn && <span className="mc-more">+ nog {count - drawn}</span>}
     </div>
   )
 }
@@ -56,33 +63,31 @@ function Built({ towers, size, material }: { towers: number; size: number; mater
   if (towers === 0) return null
   return (
     <div className="mc-built">
-      {Array.from({ length: chests }, (_, i) => <Chest key={`c${i}`} size={size} />)}
-      {Array.from({ length: loose }, (_, i) => <Tower key={`t${i}`} size={size} material={material} />)}
+      {Array.from({ length: chests }, (_, i) => <Chest key={`c${i}`} size={size} k={(i + 1) * 10} />)}
+      {Array.from({ length: loose }, (_, i) => <Tower key={`t${i}`} size={size} material={material} k={chests * 10 + i + 1} />)}
     </div>
   )
 }
 
-export function BlockTowers({ total, size, material, mode }: { total: number; size: number; material: string; mode: TowerMode }) {
+/** 'guided': she builds, the towers count in the table. 'built': the result. */
+export function BlockTowers({ total, size, material, mode }: { total: number; size: number; material: string; mode: string }) {
   const done = Math.floor(total / size)
-  const [built, setBuilt] = useState(mode === 'built' ? done : 0)
+  const [built, setBuilt] = useState(0)
   const towers = mode === 'built' ? done : built
   const left = total - towers * size
-  const interactive = mode === 'guided' || mode === 'build'
+  const interactive = mode !== 'built'
   const big = total >= 10 * size
   const finished = left < size
 
   return (
     <figure className={`block-towers mode-${mode}`}>
-      <figcaption className="mc-title">
-        {total} blokken · torens van {size}
-      </figcaption>
-      <div className="mc-scene" role="img"
-        aria-label={mode === 'pile' ? `${total} losse blokken` : `${towers} torens van ${size} en ${left} losse blokken`}>
-        {mode !== 'pile' && <Built towers={towers} size={size} material={material} />}
+      <figcaption className="mc-title">{total} blokken · torens van {size}</figcaption>
+      <div className="mc-scene" role="img" aria-label={`${towers} × ${size} = ${towers * size}, en ${left} los`}>
+        <Built towers={towers} size={size} material={material} />
         {left > 0 && (
-          <div className={`mc-left${finished && mode !== 'pile' && mode !== 'build' ? ' is-rest' : ''}`}>
+          <div className={`mc-left${finished ? ' is-rest' : ''}`}>
             <Pile count={left} material={material} />
-            {(mode === 'built' || (mode === 'guided' && finished)) && <span className="mc-caption">rest: {left}</span>}
+            <span className="mc-caption">{finished ? `rest ${left}` : `nog ${left}`}</span>
           </div>
         )}
       </div>
@@ -103,12 +108,99 @@ export function BlockTowers({ total, size, material, mode }: { total: number; si
       )}
       {interactive && (
         <p className="mc-status" aria-live="polite">
-          {mode === 'guided' ? `Torens: ${towers} · Blokken over: ${left}` : `Blokken over: ${left}`}
-          {mode === 'guided' && finished && towers > 0 && <><br /><strong>Er past geen toren meer bij. Wat over is, is de rest.</strong></>}
-          {towers === 0 && <><br />Tik op ＋ 1 toren{big ? ' of ＋ 10 torens' : ''} om te bouwen.</>}
+          {towers === 0
+            ? `Tik op ＋ 1 toren${big ? ' of ＋ 10 torens' : ''} om te bouwen.`
+            : <><strong>{towers} × {size} = {towers * size}</strong> · nog {left} over</>}
+          {finished && towers > 0 && <><br />Er past geen {size} meer in {left}: {left === 0 ? 'geen rest' : `rest ${left}`}.</>}
         </p>
       )}
-      {mode === 'pile' && <p className="mc-status muted">Wil je bouwen? Kies Hint.</p>}
+    </figure>
+  )
+}
+
+/** The table of `size` as tiles; tapping one says whether it fits in `total`. */
+export function TimesStrip({ total, size, mode }: { total: number; size: number; mode: string }) {
+  const [tens, setTens] = useState<number | null>(null)
+  const [ones, setOnes] = useState<number | null>(null)
+  const q = Math.floor(total / size)
+  const r = total - q * size
+  const chunk = q >= 10
+  if (mode === 'hidden') {
+    return <p className="times-strip-hidden muted">Hulp nodig? Kies Hint: dan zie je de tafel van {size}.</p>
+  }
+  const solved = mode === 'solved'
+  const base = chunk && tens !== null && tens * size <= total ? tens : 0
+  const room = total - base * size
+  const tensRow = chunk ? Array.from({ length: Math.min(4, Math.floor(q / 10) + 1) }, (_, i) => (i + 1) * 10) : []
+  const onesRow = Array.from({ length: chunk ? 9 : Math.max(10, q + 1) }, (_, i) => i + 1)
+
+  const tile = (k: number, picked: boolean, fits: boolean, onPick: () => void, answer: boolean) => (
+    <button key={k} type="button" aria-pressed={picked}
+      className={`times-tile${picked ? (fits ? ' fits' : ' too-much') : ''}${solved && answer ? ' answer' : ''}`}
+      disabled={solved} onClick={onPick}>
+      <span>{k} × {size}</span>
+      <strong>{k * size}</strong>
+    </button>
+  )
+
+  const status = (() => {
+    if (solved) return chunk
+      ? `${Math.floor(q / 10) * 10} × ${size} + ${q % 10} × ${size} = ${q * size}, rest ${r}`
+      : `${q} × ${size} = ${q * size}, rest ${r}`
+    if (chunk && tens !== null) {
+      if (tens * size > total) return `${tens} × ${size} = ${tens * size} is meer dan ${total}: te veel.`
+      if (ones === null) return `${tens} × ${size} = ${tens * size} past. Dan blijft er ${room} over. Welke keer ${size} past daarin?`
+    }
+    const k = ones
+    if (k === null) return chunk ? `Tik eerst een tiental: welke past in ${total}?` : `Tik de keersom die past in ${total}.`
+    const limit = chunk ? room : total
+    if (k * size > limit) return `${k} × ${size} = ${k * size} is meer dan ${limit}: te veel.`
+    return `${k} × ${size} = ${k * size} past in ${limit}. Past er nog een keer ${size} bij?`
+  })()
+
+  return (
+    <figure className="times-strip">
+      <figcaption className="mc-title">{total} : {size} · de tafel van {size}</figcaption>
+      {chunk && (
+        <div className="times-row">
+          {tensRow.map((k) => tile(k, tens === k, k * size <= total, () => { setTens(k); setOnes(null) }, k === Math.floor(q / 10) * 10))}
+        </div>
+      )}
+      <div className="times-row">
+        {onesRow.map((k) => tile(k, ones === k, k * size <= (chunk ? room : total), () => setOnes(k), k === (chunk ? q % 10 : q)))}
+      </div>
+      <p className="mc-status" aria-live="polite">{status}</p>
+    </figure>
+  )
+}
+
+/** A fact family's house and four sums; unknown numbers show as ?. */
+export function FactFamily({ a, b, product, show, mode }: { a: number; b: number; product: number; show: string[]; mode: string }) {
+  if (mode === 'hidden') {
+    return <p className="times-strip-hidden muted">Hulp nodig? Kies Hint: dan zie je de sommenfamilie.</p>
+  }
+  const all = mode === 'solved'
+  const has = (key: string) => all || show.includes(key)
+  const aKnown = all || has('ab') || has('ba')
+  const A = aKnown ? String(a) : '?'
+  const lines: Array<[string, string]> = [
+    ['ab', has('ab') ? `${a} × ${b} = ${product}` : `${A} × ${b} = ${product}`],
+    ['ba', has('ba') ? `${b} × ${a} = ${product}` : `${b} × ${A} = ${product}`],
+    ['Nb', has('Nb') ? `${product} : ${b} = ${a}` : `${product} : ${b} = ?`],
+    ['Na', has('Na') ? `${product} : ${a} = ${b}` : aKnown ? `${product} : ${a} = ?` : `${product} : ? = ${b}`],
+  ]
+  return (
+    <figure className="fact-family">
+      <div className="ff-house" aria-hidden>
+        <div className="ff-roof"><span>{product}</span></div>
+        <div className="ff-rooms"><span className={aKnown ? '' : 'unknown'}>{A}</span><span>{b}</span></div>
+      </div>
+      <div className="ff-sums">
+        <figcaption>Sommenfamilie van {product}</figcaption>
+        <ul>
+          {lines.map(([key, text]) => <li key={key} className={has(key) ? 'known' : 'open'}>{text}</li>)}
+        </ul>
+      </div>
     </figure>
   )
 }

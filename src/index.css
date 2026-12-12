@@ -2028,6 +2028,40 @@ main > .path-view {
 .mc-zand { background: #e3d08c; box-shadow: inset 2px 2px 0 #f0e2a8, inset -2px -2px 0 #c9b46f; }
 .mc-ijs { background: #9fd3f2; box-shadow: inset 3px 3px 0 #d4eefb, inset -2px -2px 0 #6fb3dd; }
 .mc-small.mc-steen, .mc-small.mc-zand, .mc-small.mc-ijs { box-shadow: none; }
+/* Each tower is read with the table: "3 × 5" and 15 under it. */
+.mc-tower-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.mc-times { display: flex; flex-direction: column; align-items: center; font-size: 0.72rem; line-height: 1.1; white-space: nowrap; }
+.mc-times strong { font-size: 0.95rem; }
+
+/* The table strip: tiles that say whether they fit. */
+.times-strip { margin: 0.75rem 0; padding: 0.75rem; background: #fff8e8; border: 3px solid #5b3a1e; border-radius: 6px; }
+.times-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.times-tile { font: inherit; display: inline-flex; flex-direction: column; align-items: center; min-width: 58px; min-height: 48px;
+  padding: 4px 6px; border: 2px solid #8a5a2b; border-bottom-width: 4px; border-radius: 4px; background: #fff; cursor: pointer; }
+.times-tile span { font-size: 0.75rem; }
+.times-tile:active:not(:disabled) { border-bottom-width: 2px; transform: translateY(2px); }
+.times-tile.fits { background: var(--ok-soft); border-color: var(--ok); }
+.times-tile.too-much { background: var(--warn-soft); border-color: var(--warn); text-decoration: line-through; }
+.times-tile.answer { background: var(--ok-soft); border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+.times-tile:disabled { cursor: default; }
+.times-strip-hidden { margin: 0.75rem 0; }
+
+/* Fact family: a house with the product on the roof. */
+.fact-family { display: flex; gap: 18px; align-items: center; margin: 0.75rem 0; padding: 0.75rem; background: #eaf4ff;
+  border: 3px solid #5b3a1e; border-radius: 6px; }
+.ff-house { display: flex; flex-direction: column; align-items: center; flex: none; }
+.ff-roof { width: 0; height: 0; border-left: 60px solid transparent; border-right: 60px solid transparent;
+  border-bottom: 48px solid #b5502d; position: relative; }
+.ff-roof span { position: absolute; left: -30px; top: 16px; width: 60px; text-align: center; color: #fff; font-weight: 800; font-size: 1.3rem; }
+.ff-rooms { display: flex; }
+.ff-rooms span { width: 50px; height: 44px; display: grid; place-items: center; background: #f4e3c3; border: 3px solid #5b3a1e;
+  font-weight: 800; font-size: 1.2rem; }
+.ff-rooms span + span { border-left-width: 0; }
+.ff-rooms span.unknown { color: var(--accent); }
+.ff-sums figcaption { font-weight: 700; margin-bottom: 4px; }
+.ff-sums ul { list-style: none; margin: 0; padding: 0; font-size: 1.15rem; }
+.ff-sums li.open { color: var(--accent); font-weight: 700; }
+
 .mc-chest-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
 .mc-chest { width: 34px; height: 28px; box-sizing: border-box; border: 3px solid #3d2410;
   background: linear-gradient(#8a5a2b 0 40%, #3d2410 40% 50%, #a26a33 50%);

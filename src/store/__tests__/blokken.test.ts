@@ -8,8 +8,8 @@ import { LearnerStore } from '../learner-store'
 import { MemoryDriver } from '../../storage/persistence'
 import type { UsageClock } from '../../analytics/usage'
 import type { LearnerSnapshot } from '../../domain/types'
-import { BLOKKEN_PATTERN, blokkenReach, planBlokkenItem } from '../blokken-plan'
-import { BLOKKEN_ONLY_SKILLS, CHUNK_SKILL, EXPLAIN_SKILL } from '../../generators/blokken'
+import { BLOKKEN_PATTERN, blokkenReach, knownTables, planBlokkenItem } from '../blokken-plan'
+import { BLOKKEN_ONLY_SKILLS, CHUNK_SKILL, EXPLAIN_SKILL, blokkenUnits } from '../../generators/blokken'
 import { newSkillState } from '../../engine/evidence'
 import { validateSnapshot } from '../../storage/validate-snapshot'
 
@@ -33,7 +33,7 @@ function solveCurrent(store: LearnerStore, clock: TestClock) {
 }
 
 describe('Delen met blokken route', () => {
-  it('alternates ladders and explaining, eight items, never a test page', () => {
+  it('alternates fact families, ladders and explaining, eight items, never a test page', () => {
     const clock = new TestClock()
     const store = new LearnerStore('blokken-rhythm', new MemoryDriver(), clock)
     store.startSession('blokken')
@@ -41,7 +41,7 @@ describe('Delen met blokken route', () => {
     while (store.currentSession) {
       const ex = solveCurrent(store, clock)
       expect(ex.format ?? 'item').toBe('item')
-      kinds.push(ex.archetypeId === 'blokken-explain' ? 'explain' : 'ladder')
+      kinds.push(ex.archetypeId.replace('blokken-', ''))
       store.nextExercise()
     }
     expect(kinds).toEqual([...BLOKKEN_PATTERN])
@@ -75,8 +75,8 @@ describe('Delen met blokken route', () => {
 
   it('plans ladders up and down around her reach, and the reach grows with the graph', () => {
     const tops = (reach: 2 | 3 | 4 | 5) => BLOKKEN_PATTERN.map((_, i) => planBlokkenItem(i, reach)).filter((p) => p.kind === 'ladder').map((p) => Number(p.variant.split(':')[1]))
-    expect(tops(3)).toEqual([2, 3, 2, 4, 3])
-    expect(tops(5)).toEqual([4, 5, 4, 5, 5])
+    expect(tops(3)).toEqual([2, 4, 3])
+    expect(tops(5)).toEqual([4, 5, 5])
     const states: LearnerSnapshot['skills'] = {}
     expect(blokkenReach(states)).toBe(2)
     states['DIV.REMAINDER.Compute'] = { ...newSkillState('DIV.REMAINDER.Compute'), exposureCount: 3, masteryProbability: 0.8 }
@@ -112,5 +112,50 @@ describe('Delen met blokken route', () => {
     expect(again.practiceMode).toBe('blokken')
     expect(again.currentSession?.exercise.fingerprint).toBe(open.fingerprint)
     expect(again.sessionItemsDone).toBe(1)
+  })
+})
+
+describe('Delen met blokken: no repeats, hints per step, built on her tables', () => {
+  it('never repeats a sum within a session, across item kinds', () => {
+    for (let run = 0; run < 5; run++) {
+      const clock = new TestClock()
+      const store = new LearnerStore(`blokken-repeat-${run}`, new MemoryDriver(), clock)
+      store.startSession('blokken')
+      const sums: string[] = []
+      while (store.currentSession) {
+        const ex = solveCurrent(store, clock)
+        if (ex.archetypeId !== 'blokken-explain') sums.push(...blokkenUnits(ex.fingerprint))
+        store.nextExercise()
+      }
+      expect(new Set(sums).size, sums.join(' ')).toBe(sums.length)
+    }
+  })
+
+  it('counts hints per rung: the next rung starts at its own first hint', () => {
+    const clock = new TestClock()
+    const store = new LearnerStore('blokken-hints', new MemoryDriver(), clock)
+    store.startSession('blokken')
+    while (store.currentSession && store.currentSession.exercise.archetypeId !== 'blokken-ladder') {
+      solveCurrent(store, clock)
+      store.nextExercise()
+    }
+    const ex = store.currentSession!.exercise
+    const first = store.requestHint()
+    expect(first).toBe(ex.steps[0]!.hintsNl![0])
+    clock.advance(60_000)
+    store.submitStepAnswer(ex.steps[0]!.id, ex.steps[0]!.expected)
+    store.setExerciseWork('stepIndex', 1)
+    expect(store.visibleHintLevel()).toBe(0)
+    clock.advance(60_000)
+    expect(store.requestHint()).toBe(ex.steps[1]!.hintsNl![0])
+    expect(store.currentSession!.hintLevel).toBe(1)
+  })
+
+  it('builds on the tables she knows', () => {
+    const states: LearnerSnapshot['skills'] = {}
+    expect(knownTables(states)).toEqual([])
+    for (const n of [2, 5, 10]) states[`MUL.FACT.T${n}`] = { ...newSkillState(`MUL.FACT.T${n}`), currentVerifiedLevel: 2, exposureCount: 9 }
+    expect(knownTables(states)).toEqual([2, 5, 10])
+    expect(planBlokkenItem(0, 3, [2, 5, 10]).variant).toBe('familie;t=2.5.10')
   })
 })

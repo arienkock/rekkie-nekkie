@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateExercise, generateTestBlockFor, SUPPORTED_SKILLS } from '../../generators'
 import type { GeneratedExercise, ScaffoldTier, WidgetSpec } from '../../domain/types'
-import { RUNG_SKILL, ladderVariant } from '../../generators/blokken'
+import { RUNG_SKILL, familyVariant, ladderVariant } from '../../generators/blokken'
 
 const KNOWN_WIDGETS: WidgetSpec['type'][] = [
   'multiplication-array',
@@ -31,6 +31,8 @@ const KNOWN_WIDGETS: WidgetSpec['type'][] = [
   'split-table',
   'block-towers',
   'blokkie',
+  'times-strip',
+  'fact-family',
 ]
 
 const KNOWN_ANSWER_KINDS = ['integer', 'text', 'time', 'quotient-remainder', 'digits', 'money', 'choice', 'counts']
@@ -57,6 +59,8 @@ const REQUIRED_WIDGET_PROPS: Record<WidgetSpec['type'], string[]> = {
   'split-table': ['factor', 'parts'],
   'block-towers': ['total', 'size', 'material', 'mode'],
   blokkie: ['say', 'material'],
+  'times-strip': ['total', 'size', 'mode'],
+  'fact-family': ['a', 'b', 'product', 'show', 'mode'],
 }
 
 interface Case {
@@ -88,7 +92,7 @@ function allCases(): Case[] {
       }
     }
   }
-  // Delen met blokken: every ladder at every tier.
+  // Delen met blokken: every ladder and fact family at every tier.
   for (const top of [1, 2, 3, 4, 5] as const) {
     for (const tier of ['S0', 'S1', 'S2', 'S3'] as const) {
       for (let i = 0; i < 6; i++) {
@@ -96,6 +100,7 @@ function allCases(): Case[] {
         for (let attempt = 0; attempt < 6; attempt++) {
           try {
             out.push({ tier, ex: generateExercise({ seed: `ui-ladder:${top}:${tier}:${i}:${attempt}`, tier, band: 'standard', purpose: 'free', primarySkillId: RUNG_SKILL[top], variant: ladderVariant(top) }) })
+            if (top === 1) out.push({ tier, ex: generateExercise({ seed: `ui-fam:${tier}:${i}:${attempt}`, tier, band: 'standard', purpose: 'free', primarySkillId: 'DIV.FACT.Inverse', variant: familyVariant([5, 10]) }) })
             break
           } catch { /* fresh seed */ }
         }
@@ -150,9 +155,10 @@ describe('UI ↔ generator contract', () => {
     }
   })
 
-  it('every exercise carries an archetype-specific hint ladder (except the test format, which has none)', () => {
+  it('every exercise carries an archetype-specific hint ladder, on the item or on each step (except the test format)', () => {
     for (const { ex, tier } of allCases()) {
       if (tier === 'S3') continue
+      if (ex.steps.every((s) => (s.hintsNl?.length ?? 0) >= 2)) continue
       expect(ex.hintsNl, ex.archetypeId).toBeDefined()
       expect(ex.hintsNl!.length).toBeGreaterThanOrEqual(2)
     }

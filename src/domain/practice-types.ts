@@ -26,6 +26,8 @@ export interface SavedPractice {
   track?: 'blokken'
   /** Delen met blokken: the reach the session's ladders are planned around. */
   blokkenReach?: number
+  /** Delen met blokken: the tables she knew at the session's start. */
+  blokkenTables?: number[]
   selectedTables: number[]
   lessonId: string | null
   proeftoetsId: string | null

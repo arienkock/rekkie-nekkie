@@ -70,11 +70,13 @@ function ItemView({ store }: { store: LearnerStore }) {
   // Re-render when the pause before the next hint is over.
   const [, setHintTick] = useState(0)
   const hintWait = store.hintWaitMs()
+  // A step with its own hints counts its own presses (a ladder's next rung starts at hint 1).
+  const hintLevel = store.visibleHintLevel()
   useEffect(() => {
     if (hintWait <= 0) return
     const timer = setTimeout(() => setHintTick((n) => n + 1), hintWait + 50)
     return () => clearTimeout(timer)
-  }, [hintWait, session.hintLevel])
+  }, [hintWait, hintLevel])
   const step = exercise.steps[stepIndex]!
   const allSolved = solved.every(Boolean)
   const answer = answers[stepIndex]!
@@ -174,7 +176,7 @@ function ItemView({ store }: { store: LearnerStore }) {
   const skill = getSkill(exercise.primarySkillId)
   const target = store.sessionTargetItems
   const itemNumber = Math.min(store.sessionItemsDone + 1, target)
-  const solutionVisible = hint !== null && session.hintLevel >= HINT_LADDER_LENGTH + 1
+  const solutionVisible = hint !== null && hintLevel >= HINT_LADDER_LENGTH + 1
   const firstTryCount = session.steps.filter((r) => r.outcome === 'correct').length
 
   return (
@@ -277,18 +279,18 @@ function ItemView({ store }: { store: LearnerStore }) {
                   onClick={requestHint}
                   disabled={solutionVisible || hintWait > 0}
                 >
-                  {hintWait > 0 && !solutionVisible ? '📖 Lees eerst de hint…' : hintButtonLabel(session.hintLevel, solutionVisible)}
+                  {hintWait > 0 && !solutionVisible ? '📖 Lees eerst de hint…' : hintButtonLabel(hintLevel, solutionVisible)}
                 </button>
                 <div className="hint-slot" aria-live="polite">
                   {hint && (
-                    <div className="hint-box" key={session.hintLevel}>
+                    <div className="hint-box" key={hintLevel}>
                       <span className="hint-level">
-                        {session.hintLevel > HINT_LADDER_LENGTH
+                        {hintLevel > HINT_LADDER_LENGTH
                           ? 'Oplossing'
-                          : `Hint ${session.hintLevel} van ${HINT_LADDER_LENGTH}`}
+                          : `Hint ${hintLevel} van ${HINT_LADDER_LENGTH}`}
                       </span>
                       {hint}
-                      {session.hintLevel > HINT_LADDER_LENGTH && (
+                      {hintLevel > HINT_LADDER_LENGTH && (
                         <div className="hint-solution">Oplossing: {step.solutionNl}</div>
                       )}
                     </div>
@@ -544,7 +546,8 @@ export function visibleExerciseWidget(session: ExerciseSessionState, solved: boo
   const step = session.exercise.steps[stepIndex]
   if (step?.widget) {
     const stepSolved = solved || session.work.solved[stepIndex] === true
-    return stepWidget(step.widget, stepSolved, session.hintLevel > 0)
+    const helped = step.hintsNl?.length ? (session.stepHintLevels?.[step.id] ?? 0) > 0 : session.hintLevel > 0
+    return stepWidget(step.widget, stepSolved, helped)
   }
   const widget = session.exercise.widget
   if (widget?.type !== 'multiplication-array') return widget
@@ -557,9 +560,11 @@ export function visibleExerciseWidget(session: ExerciseSessionState, solved: boo
 /** Blocks: a loose pile can be built after a hint, and a solved rung shows its towers and rest.
  *  Blokkie smiles once it has been explained. */
 function stepWidget(widget: WidgetSpec, solved: boolean, helped: boolean): WidgetSpec {
-  if (widget.type === 'block-towers') {
-    if (solved) return { ...widget, props: { ...widget.props, mode: 'built' } }
-    if (helped && widget.props.mode === 'pile') return { ...widget, props: { ...widget.props, mode: 'build' } }
+  if (widget.type === 'block-towers' && solved) return { ...widget, props: { ...widget.props, mode: 'built' } }
+  // Table strip and fact family: hidden until help, then open; a solved step shows its answer.
+  if (widget.type === 'times-strip' || widget.type === 'fact-family') {
+    if (solved) return { ...widget, props: { ...widget.props, mode: 'solved' } }
+    if (helped && widget.props.mode === 'hidden') return { ...widget, props: { ...widget.props, mode: 'open' } }
   }
   if (widget.type === 'blokkie' && solved) {
     return { ...widget, props: { ...widget.props, happy: true, say: widget.props.thanks ?? widget.props.say } }

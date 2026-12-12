@@ -1,20 +1,22 @@
 /**
  * Session plan of Delen met blokken (docs/division-blocks-practice.md).
  *
- * Not the selector: the route has a fixed rhythm. Ladders (small → large in
- * one item) alternate with explaining to Blokkie, and the ladders' tops go
- * up and down around how far she can reach: one lower, her reach, one lower,
- * one higher (a stretch), her reach. Every ladder starts small again.
+ * Not the selector: the route has a fixed rhythm. A fact family (you know
+ * 4 × 5 = 20, so 20 : 5 = 4) comes first and returns, ladders (small →
+ * large in one item) go up and down around how far she can reach, and in
+ * between she explains it to Blokkie. Divisors come mostly from the tables
+ * she already knows, read from the graph's multiplication-table skills.
  */
 import type { LearnerSkillState, SkillId } from '../domain/types'
-import { CHUNK_SKILL, EXPLAIN_SKILL, EXPLAIN_VARIANT, MAX_RUNG, RUNG_SKILL, ladderVariant, type Rung } from '../generators/blokken'
+import {
+  CHUNK_SKILL, EXPLAIN_SKILL, FAMILY_SKILL, MAX_RUNG, RUNG_SKILL,
+  explainVariant, familyVariant, ladderVariant, type BlokkenKind, type Rung,
+} from '../generators/blokken'
 
-export type BlokkenKind = 'ladder' | 'explain'
+export const BLOKKEN_PATTERN: readonly BlokkenKind[] = ['familie', 'ladder', 'explain', 'familie', 'ladder', 'explain', 'familie', 'ladder']
 
-export const BLOKKEN_PATTERN: readonly BlokkenKind[] = ['ladder', 'explain', 'ladder', 'ladder', 'explain', 'ladder', 'explain', 'ladder']
-
-/** Offsets from her reach for the 1st, 2nd, … ladder of a session. */
-const LADDER_OFFSETS = [-1, 0, -1, 1, 0] as const
+/** Offsets from her reach for the 1st, 2nd, 3rd ladder of a session: lower, a stretch, her reach. */
+const LADDER_OFFSETS = [-1, 1, 0] as const
 
 const confident = (s: LearnerSkillState | undefined) => !!s && (s.currentVerifiedLevel >= 1 || (s.exposureCount > 0 && s.masteryProbability >= 0.6))
 const seen = (s: LearnerSkillState | undefined) => !!s && s.exposureCount > 0
@@ -30,6 +32,19 @@ export function blokkenReach(states: Record<SkillId, LearnerSkillState>): Rung {
   return 2
 }
 
+/**
+ * Tables 2–10 she knows (Level 1+, or practised with p ≥ .7): the
+ * multiplication her divisions are built on. Empty when fewer than two are
+ * known, so the divisors then come from the whole range.
+ */
+export function knownTables(states: Record<SkillId, LearnerSkillState>): number[] {
+  const known = [2, 3, 4, 5, 6, 7, 8, 9, 10].filter((n) => {
+    const s = states[`MUL.FACT.T${n}`]
+    return !!s && (s.currentVerifiedLevel >= 1 || (s.exposureCount > 0 && s.masteryProbability >= 0.7))
+  })
+  return known.length >= 2 ? known : []
+}
+
 const clampRung = (n: number): Rung => Math.max(1, Math.min(MAX_RUNG, n)) as Rung
 
 export interface BlokkenItem {
@@ -39,20 +54,22 @@ export interface BlokkenItem {
   explanationNl: string
 }
 
-/** The item at position `index` of a session that started with `reach`. */
-export function planBlokkenItem(index: number, reach: Rung): BlokkenItem {
+/** The item at position `index` of a session that started with `reach` and `tables`. */
+export function planBlokkenItem(index: number, reach: Rung, tables: readonly number[] = []): BlokkenItem {
   const kind = BLOKKEN_PATTERN[index % BLOKKEN_PATTERN.length]!
   if (kind === 'explain') {
-    return { kind, skillId: EXPLAIN_SKILL, variant: EXPLAIN_VARIANT, explanationNl: 'Blokkie leert ook delen. Leg het uit aan Blokkie!' }
+    return { kind, skillId: EXPLAIN_SKILL, variant: explainVariant(tables), explanationNl: 'Blokkie leert ook delen. Leg het uit aan Blokkie!' }
+  }
+  if (kind === 'familie') {
+    return { kind, skillId: FAMILY_SKILL, variant: familyVariant(tables), explanationNl: 'Ken je de keersom, dan ken je de deelsom ook.' }
   }
   const ladderIndex = BLOKKEN_PATTERN.slice(0, index).filter((k) => k === 'ladder').length
   const top = clampRung(reach + LADDER_OFFSETS[ladderIndex % LADDER_OFFSETS.length]!)
-  const stretch = top > reach
   return {
     kind,
     skillId: RUNG_SKILL[top],
-    variant: ladderVariant(top),
-    explanationNl: stretch
+    variant: ladderVariant(top, tables),
+    explanationNl: top > reach
       ? 'Van klein naar groot, en de laatste is extra groot. Probeer maar!'
       : 'Van klein naar groot: begin klein, eindig groot.',
   }

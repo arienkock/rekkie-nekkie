@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateExercise } from '../index'
-import { CHUNK_SKILL, EXPLAIN_SKILL, LADDERS, RUNG_SKILL, ladderVariant, type Rung } from '../blokken'
+import { CHUNK_SKILL, EXPLAIN_SKILL, LADDERS, RUNG_SKILL, blokkenUnits, familyVariant, ladderVariant, type Rung } from '../blokken'
 import type { GeneratedExercise, ScaffoldTier } from '../../domain/types'
 
 const TIERS: ScaffoldTier[] = ['S0', 'S1', 'S2', 'S3']
@@ -58,13 +58,40 @@ describe('Delen met blokken: ladders', () => {
     }
   })
 
-  it('show blocks to build at S0/S1, a loose pile at S2 and nothing on the test format', () => {
-    const modes = (tier: ScaffoldTier) => ladder(3, tier, `m:${tier}`).steps.map((s) => s.widget?.props.mode ?? null)
-    expect(modes('S0')).toEqual(['guided', 'guided', 'guided'])
-    expect(modes('S1')).toEqual(['build', 'build', 'build'])
-    expect(modes('S2')).toEqual(['pile', 'pile', 'pile'])
-    expect(modes('S3')).toEqual([null, null, null])
+  it('fade from blocks to numbers: blocks at S0, the table strip at S1, the strip after a hint at S2, nothing at S3', () => {
+    const pictures = (tier: ScaffoldTier) => ladder(3, tier, `m:${tier}`).steps.map((s) => s.widget ? `${s.widget.type}:${s.widget.props.mode}` : null)
+    expect(pictures('S0')).toEqual(Array(3).fill('block-towers:guided'))
+    expect(pictures('S1')).toEqual(Array(3).fill('times-strip:open'))
+    expect(pictures('S2')).toEqual(Array(3).fill('times-strip:hidden'))
+    expect(pictures('S3')).toEqual([null, null, null])
     expect(ladder(3, 'S3', 'bare').instructionNl).toBe('Reken uit.')
+  })
+
+  it('give each rung its own hints, about the multiplication of that sum, without the answer up front', () => {
+    for (const top of [2, 3, 5] as const) {
+      const ex = ladder(top, 'S2', `hints:${top}`)
+      for (let k = 0; k < ex.steps.length; k++) {
+        const { N, d, q } = problem(ex, k)
+        const hints = ex.steps[k]!.hintsNl!
+        expect(hints).toHaveLength(3)
+        expect(hints[0]).toContain(`${d}`)
+        expect(hints[0]).toContain(`${N}`)
+        expect(hints.join(' ')).toContain('×')
+        if (q < 10) expect(hints[0]).not.toContain(`${q} × ${d}`)
+      }
+      // Different rungs, different hints.
+      expect(new Set(ex.steps.map((s) => s.hintsNl![0])).size).toBe(ex.steps.length)
+    }
+  })
+
+  it('prefer the tables she knows as divisors', () => {
+    let known = 0
+    let total = 0
+    for (let i = 0; i < 100; i++) {
+      const ex = generateExercise({ seed: `known:${i}`, tier: 'S1', band: 'standard', purpose: 'growth', primarySkillId: RUNG_SKILL[3], variant: ladderVariant(3, [2, 5]) })
+      for (let k = 0; k < ex.steps.length; k++) { total++; if ([2, 5].includes(problem(ex, k).d)) known++ }
+    }
+    expect(known / total).toBeGreaterThan(0.6)
   })
 
   it('call a rest that is too large by its name, without giving the answer', () => {
@@ -95,6 +122,47 @@ describe('Delen met blokken: ladders', () => {
     const ex = generateExercise({ seed: 'plain', tier: 'S0', band: 'standard', purpose: 'growth', primarySkillId: 'DIV.REMAINDER.Compute' })
     expect(ex.archetypeId).toBe('division-remainder')
     expect(generateExercise({ seed: 'c', tier: 'S2', band: 'harder', purpose: 'growth', primarySkillId: CHUNK_SKILL }).steps).toHaveLength(1)
+  })
+})
+
+describe('Delen met blokken: fact families', () => {
+  const fam = (tier: ScaffoldTier, seed: string, tables = [3, 5, 10]) =>
+    generateExercise({ seed, tier, band: 'standard', purpose: 'growth', primarySkillId: 'DIV.FACT.Inverse', variant: familyVariant(tables) })
+
+  it('turn a known multiplication into its divisions, then fade to divisions only', () => {
+    for (let i = 0; i < 30; i++) {
+      const s0 = fam('S0', `f0:${i}`)
+      expect(s0.instructionNl).toMatch(/^Je kent \d+ × \d+ = \d+/)
+      expect(s0.steps).toHaveLength(2)
+      expect(s0.steps.every((s) => s.widget?.type === 'fact-family')).toBe(true)
+      const s1 = fam('S1', `f1:${i}`)
+      expect(s1.steps[0]!.promptNl).toMatch(/^□ × \d+ = \d+$/)
+      expect(s1.steps).toHaveLength(3)
+      const s2 = fam('S2', `f2:${i}`)
+      expect(s2.steps.every((s) => s.widget?.props.mode === 'hidden')).toBe(true)
+      expect(fam('S3', `f3:${i}`).steps.every((s) => !s.widget)).toBe(true)
+      for (const ex of [s0, s1, s2]) {
+        for (const step of ex.steps) {
+          expect(step.validate(step.expected).isCorrect).toBe(true)
+          expect(step.hintsNl).toHaveLength(3)
+        }
+      }
+    }
+  })
+
+  it('answer a wrong division with the multiplication it would mean', () => {
+    const ex = fam('S2', 'wrong')
+    const step = ex.steps[0]!
+    const [N, d] = step.promptNl.replace(' =', '').split(' : ').map(Number)
+    const q = Number(step.expected)
+    const wrong = step.validate(String(q + 1))
+    expect(wrong.feedbackNl).toBe(`${q + 1} × ${d} = ${(q + 1) * d!}, niet ${N}. Welk getal keer ${d} is ${N}?`)
+  })
+
+  it('list every sum in the fingerprint, so a session can avoid repeats', () => {
+    const ex = fam('S0', 'units')
+    expect(blokkenUnits(ex.fingerprint)).toHaveLength(2)
+    expect(blokkenUnits(ladder(5, 'S1', 'units').fingerprint)).toHaveLength(4)
   })
 })
 

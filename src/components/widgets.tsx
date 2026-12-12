@@ -5,7 +5,7 @@
  * inputs, keeping a single evidence path.
  */
 import type { WidgetSpec } from '../domain/types'
-import { BlockTowers, Blokkie } from './BlockWidgets'
+import { BlockTowers, Blokkie, FactFamily, TimesStrip } from './BlockWidgets'
 import { BarChart, BarModel, Beaker, CalendarMonth, Coins, LineChart, Pyramid, Receipt, ScaleDial, SplitTable, Timetable } from './widgets-extra'
 
 // ---- Dispatcher ----
@@ -75,7 +75,11 @@ export function ExerciseWidget({ widget }: { widget: WidgetSpec | null }) {
       return <MoneyTray price={(p.price as number) ?? 0} paid={(p.paid as number) ?? 0} />
     case 'block-towers':
       return <BlockTowers total={p.total as number} size={p.size as number} material={(p.material as string) ?? 'gras'}
-        mode={(p.mode as 'guided' | 'build' | 'pile' | 'built') ?? 'built'} />
+        mode={(p.mode as string) ?? 'built'} />
+    case 'times-strip':
+      return <TimesStrip total={p.total as number} size={p.size as number} mode={(p.mode as string) ?? 'open'} />
+    case 'fact-family':
+      return <FactFamily a={p.a as number} b={p.b as number} product={p.product as number} show={(p.show as string[]) ?? []} mode={(p.mode as string) ?? 'open'} />
     case 'blokkie':
       return <Blokkie say={p.say as string} material={(p.material as string) ?? 'gras'} happy={p.happy === true}
         picture={p.picture as { total: number; size: number } | undefined} />

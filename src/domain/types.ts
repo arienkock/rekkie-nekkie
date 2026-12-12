@@ -243,6 +243,9 @@ export interface GeneratedStep {
   /** A visual that belongs to this step only (test-format blocks keep each
    *  item's own picture). */
   widget?: WidgetSpec | null
+  /** Hints about this step only (shallow → deep). Steps without them use
+   *  the exercise's ladder. Each step then counts its own hint presses. */
+  hintsNl?: string[]
 }
 
 export interface StepValidation {
@@ -260,7 +263,7 @@ export interface WidgetSpec {
     | 'multiplication-array' | 'dhte-grid' | 'number-line' | 'column-grid' | 'ruler' | 'clock'
     | 'division-groups' | 'money-tray' | 'bar-chart' | 'line-chart' | 'receipt' | 'beaker'
     | 'scale-dial' | 'calendar' | 'timetable' | 'coins' | 'bar-model' | 'pyramid' | 'split-table'
-    | 'block-towers' | 'blokkie'
+    | 'block-towers' | 'blokkie' | 'times-strip' | 'fact-family'
   props: Record<string, unknown>
 }
 
@@ -364,6 +367,9 @@ export interface ExerciseSessionState {
   revealedAt?: string
   /** When the last hint was shown; the next one waits HINT_PAUSE_MS so hints get read. */
   lastHintAt?: string
+  /** Hint presses per step, for steps with their own hints. `hintLevel`
+   *  stays the item's highest level: evidence and reveal read that one. */
+  stepHintLevels?: Record<string, number>
 }
 
 // ---- Learner profile & snapshot ----
