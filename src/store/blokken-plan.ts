@@ -4,16 +4,18 @@
  * Not the selector: the route has a fixed rhythm. A fact family (you know
  * 4 × 5 = 20, so 20 : 5 = 4) comes first and returns, ladders (small →
  * large in one item) go up and down around how far she can reach, and in
- * between she explains it to Blokkie. Divisors come mostly from the tables
- * she already knows, read from the graph's multiplication-table skills.
+ * between she explains it to Blokkie, and once a story asks her to find the
+ * division herself. Divisors come mostly from the tables she already knows,
+ * read from the graph's multiplication-table skills. The top rungs are her
+ * school's level (Cijferend delen: 352 : 4, 848 : 8, estimated first).
  */
 import type { LearnerSkillState, SkillId } from '../domain/types'
 import {
-  CHUNK_SKILL, EXPLAIN_SKILL, FAMILY_SKILL, MAX_RUNG, RUNG_SKILL,
-  explainVariant, familyVariant, ladderVariant, type BlokkenKind, type Rung,
+  CHUNK_SKILL, COLUMN_SKILL, EXPLAIN_SKILL, FAMILY_SKILL, MAX_RUNG, RUNG_SKILL, STORY_SKILL, ZEROS_SKILL,
+  explainVariant, familyVariant, ladderVariant, storyVariant, type BlokkenKind, type Rung,
 } from '../generators/blokken'
 
-export const BLOKKEN_PATTERN: readonly BlokkenKind[] = ['familie', 'ladder', 'explain', 'familie', 'ladder', 'explain', 'familie', 'ladder']
+export const BLOKKEN_PATTERN: readonly BlokkenKind[] = ['familie', 'ladder', 'explain', 'ladder', 'verhaal', 'familie', 'ladder', 'explain']
 
 /** Offsets from her reach for the 1st, 2nd, 3rd ladder of a session: lower, a stretch, her reach. */
 const LADDER_OFFSETS = [-1, 1, 0] as const
@@ -23,10 +25,14 @@ const seen = (s: LearnerSkillState | undefined) => !!s && s.exposureCount > 0
 
 /** The highest rung she is ready for, from the graph's own skill states. */
 export function blokkenReach(states: Record<SkillId, LearnerSkillState>): Rung {
+  const column = states[COLUMN_SKILL]
+  const zeros = states[ZEROS_SKILL]
   const chunk = states[CHUNK_SKILL]
   const compute = states['DIV.REMAINDER.Compute']
   const inverse = states['DIV.FACT.Inverse']
-  if (confident(chunk)) return 5
+  if (confident(column)) return 8
+  if (seen(column) || (confident(chunk) && confident(zeros))) return 7
+  if (confident(chunk)) return 6
   if (seen(chunk) || confident(compute)) return 4
   if (seen(compute) || confident(inverse)) return 3
   return 2
@@ -45,6 +51,9 @@ export function knownTables(states: Record<SkillId, LearnerSkillState>): number[
   return known.length >= 2 ? known : []
 }
 
+/** Story numbers at her level: a table fact early on, her school's sums at the top. */
+export const storyRung = (reach: Rung): Rung => (reach >= 7 ? reach : reach === 6 ? 6 : reach >= 4 ? 4 : 3)
+
 const clampRung = (n: number): Rung => Math.max(1, Math.min(MAX_RUNG, n)) as Rung
 
 export interface BlokkenItem {
@@ -59,6 +68,9 @@ export function planBlokkenItem(index: number, reach: Rung, tables: readonly num
   const kind = BLOKKEN_PATTERN[index % BLOKKEN_PATTERN.length]!
   if (kind === 'explain') {
     return { kind, skillId: EXPLAIN_SKILL, variant: explainVariant(tables), explanationNl: 'Blokkie leert ook delen. Leg het uit aan Blokkie!' }
+  }
+  if (kind === 'verhaal') {
+    return { kind, skillId: STORY_SKILL, variant: storyVariant(storyRung(reach), tables), explanationNl: 'Een verhaaltje. Welke deelsom zit erin?' }
   }
   if (kind === 'familie') {
     return { kind, skillId: FAMILY_SKILL, variant: familyVariant(tables), explanationNl: 'Ken je de keersom, dan ken je de deelsom ook.' }

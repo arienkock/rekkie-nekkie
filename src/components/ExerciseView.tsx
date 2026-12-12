@@ -566,6 +566,15 @@ function stepWidget(widget: WidgetSpec, solved: boolean, helped: boolean): Widge
     if (solved) return { ...widget, props: { ...widget.props, mode: 'solved' } }
     if (helped && widget.props.mode === 'hidden') return { ...widget, props: { ...widget.props, mode: 'open' } }
   }
+  // Cijferend delen: a solved chunk is written down; the solved total shows the answer.
+  if (widget.type === 'column-division' && solved) {
+    const total = widget.props.total as number
+    const size = widget.props.size as number
+    const shown = (widget.props.shown as number) + 1
+    const q = Math.floor(total / size)
+    const parts = [100, 10, 1].filter((p) => q >= p && Math.floor(q / p) % 10 > 0).length
+    return { ...widget, props: { ...widget.props, shown: Math.min(shown, parts), done: shown > parts } }
+  }
   if (widget.type === 'blokkie' && solved) {
     return { ...widget, props: { ...widget.props, happy: true, say: widget.props.thanks ?? widget.props.say } }
   }

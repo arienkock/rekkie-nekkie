@@ -263,7 +263,7 @@ export interface WidgetSpec {
     | 'multiplication-array' | 'dhte-grid' | 'number-line' | 'column-grid' | 'ruler' | 'clock'
     | 'division-groups' | 'money-tray' | 'bar-chart' | 'line-chart' | 'receipt' | 'beaker'
     | 'scale-dial' | 'calendar' | 'timetable' | 'coins' | 'bar-model' | 'pyramid' | 'split-table'
-    | 'block-towers' | 'blokkie' | 'times-strip' | 'fact-family'
+    | 'block-towers' | 'blokkie' | 'times-strip' | 'fact-family' | 'column-division'
   props: Record<string, unknown>
 }
 

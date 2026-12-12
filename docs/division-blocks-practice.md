@@ -14,7 +14,7 @@ two or more are known) and moves from blocks to numbers.
 ## What a session is
 
 Eight items in a fixed rhythm (not the selector):
-familie · ladder · explain · familie · ladder · explain · familie · ladder.
+familie · ladder · explain · ladder · verhaal · familie · ladder · explain.
 
 **Sommenfamilie** (`DIV.FACT.Inverse`) — a fact family in a house: the
 product on the roof, the two factors below, and the four sums.
@@ -34,12 +34,37 @@ is always a small exact share, so every ladder goes back down before it climbs.
 | 3 | 12–90, mostly rest | `DIV.REMAINDER.Compute` |
 | 4 | 11–19 × 2–6 | `DIV.REMAINDER.Chunk` |
 | 5 | 21–39 × 3–9 | `DIV.REMAINDER.Chunk` |
+| 6 | delen met nullen: 720 : 9, 490 : 70 | `DIV.SCALE.CancelFactor` |
+| 7 | 100–999, answer 21–99: 352 : 4 | `DIV.COLUMN.Partial` |
+| 8 | up to 999, answer 101+ (often a 0: 848 : 8 = 106) | `DIV.COLUMN.Partial` |
+
+Rungs 6–8 are her school's level (groep 6 workbook, Cijferend delen): answered
+with one number, no rest, as the workbook does. The top sum of a 7/8 ladder is
+estimated first ("Schat eerst het antwoord", `DIV.ESTIMATE.Friendly`), except
+on the test page. An estimate counts when it uses passende getallen: the number
+made a multiple of d·10 or d·100 (352 : 4 ≈ 360 : 4 = 90), or a round number
+close to the answer, which also covers the book's "both numbers" rule
+(352 : 4 ≈ 400 : 5 = 80). At S0 the top sum goes in chunks, laid out as in the
+workbook (number, chunk taken off with how often on the right, what is left):
+"Begin met honderdtallen: hoe vaak past 4 in 848?", then the rest, then
+"Tel op wat rechts staat".
 
 Ladders by top: 1 `[1,1,1]`, 2 `[1,2,2]`, 3 `[1,2,3]`, 4 `[1,3,4]`,
-5 `[1,3,4,5]`. Tops per session: reach −1, reach +1 (a stretch), reach. Reach
-comes from the graph: 2 for a new profile; 3 once `DIV.REMAINDER.Compute` is
-seen; 4 once it is solid or chunking is seen; 5 once chunking is solid.
-Divisors are one of her known tables three times in four.
+5 `[1,3,4,5]`, 6 `[1,3,6]`, 7 `[1,6,7]`, 8 `[1,6,7,8]`. Tops per session:
+reach −1, reach +1 (a stretch), reach. Reach comes from the graph: 2 for a new
+profile; 3 once `DIV.REMAINDER.Compute` is seen; 4 once it is solid or chunking
+is seen; 6 once chunking is solid; 7 once delen met nullen is solid too, or
+cijferend delen is seen; 8 once cijferend delen is solid. A stretch ladder done
+right the first time without hints raises the reach for the rest of the
+session. Divisors are one of her known tables three times in four.
+
+**Verhaal** (`DIV.CONTEXT.FourStep`) — a division in a story, with the
+workbook's stappenplan: "Stap 2: Wat moet je uitrekenen?" (the division among
+× − +), "Stap 3: Schat eerst het antwoord" and "Wat is je antwoord?", "Stap 4:
+Klopt je antwoord?" (the multiplication that checks it). Groups ("Elke toren is
+4 blokken hoog. Hoeveel torens?") and sharing ("6 vrienden verdelen…").
+Numbers follow her reach (a table fact early, 735 : 7 at the top). S3: the
+bare story.
 
 **From blocks to numbers** (per rung, by tier):
 
@@ -83,12 +108,13 @@ shape, so the right one is not given away by being the longest (tested).
 
 - `PracticeMode` `'blokken'`; plan in `src/store/blokken-plan.ts`; generator
   `src/generators/blokken.ts`, chosen by the recipe's `variant`
-  (`ladder:<top>`, `familie`, `explain`, optionally `;t=2.5.10` for her known
+  (`ladder:<top>`, `familie`, `explain`, `verhaal:<rung>`, optionally `;t=2.5.10` for her known
   tables), so a saved exercise regenerates exactly. Nothing tapped in a
   picture is evidence; ladders are never turned into a test page.
 - Evidence, BKT, fading, hints, skip, summary and persistence are the shared
   ones. Rung 1–3 evidence lands on the same division skills Rekenen uses.
-- `DIV.REMAINDER.Chunk` and `DIV.REMAINDER.Explain` are graph nodes only this
+- `DIV.REMAINDER.Chunk`, `DIV.REMAINDER.Explain`, `DIV.ESTIMATE.Friendly`,
+  `DIV.COLUMN.Partial` and `DIV.CONTEXT.FourStep` are graph nodes only this
   route serves: excluded from `CURRICULUM_SKILLS` and the learning path.
 - A running session is saved as mode `'lesson'` without a lesson, plus
   `track: 'blokken'`: the previous app version rejects unknown modes and reads

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateExercise } from '../index'
-import { CHUNK_SKILL, EXPLAIN_SKILL, LADDERS, RUNG_SKILL, blokkenUnits, familyVariant, ladderVariant, type Rung } from '../blokken'
+import { CHUNK_SKILL, EXPLAIN_SKILL, LADDERS, RUNG_SKILL, STORY_SKILL, blokkenUnits, chunks, divisionEstimate, familyVariant, ladderVariant, storyVariant, type Rung } from '../blokken'
 import type { GeneratedExercise, ScaffoldTier } from '../../domain/types'
 
 const TIERS: ScaffoldTier[] = ['S0', 'S1', 'S2', 'S3']
@@ -211,5 +211,111 @@ describe('Delen met blokken: explaining to Blokkie', () => {
   it('is deterministic from the seed', () => {
     expect(explain('S2', 'same').fingerprint).toBe(explain('S2', 'same').fingerprint)
     expect(ladder(4, 'S1', 'same').fingerprint).toBe(ladder(4, 'S1', 'same').fingerprint)
+  })
+})
+
+describe('Delen met blokken: up to her school level (Cijferend delen)', () => {
+  /** The division sums of a ladder, one per rung (a rung's last step at S0's step by step). */
+  const sums = (ex: GeneratedExercise) => ex.steps
+    .filter((s) => /^rung\d+(-som)?$/.test(s.id))
+    .map((s) => {
+      const [N, d] = s.solutionNl.match(/^(\d+) : (\d+)/)!.slice(1).map(Number)
+      const e = s.expected
+      const q = typeof e === 'object' && e ? Number((e as { quotient: string }).quotient) : Number(e)
+      return { N: N!, d: d!, q }
+    })
+
+  it('climb to three-digit numbers: delen met nullen, then 352 : 4, then 848 : 8', () => {
+    for (const top of [6, 7, 8] as const) {
+      for (const tier of TIERS) {
+        for (let i = 0; i < 20; i++) {
+          const ex = ladder(top, tier, `school:${top}:${tier}:${i}`)
+          const s = sums(ex)
+          expect(s).toHaveLength(LADDERS[top].length)
+          for (let k = 1; k < s.length; k++) expect(s[k]!.N).toBeGreaterThan(s[k - 1]!.N)
+          const last = s[s.length - 1]!
+          expect(last.q * last.d).toBe(last.N)
+          expect(last.N).toBeLessThanOrEqual(999)
+          if (top === 6) expect(last.N % 10).toBe(0)
+          if (top === 7) { expect(last.N).toBeGreaterThanOrEqual(100); expect(last.q).toBeGreaterThanOrEqual(21); expect(last.q).toBeLessThan(100) }
+          if (top === 8) expect(last.q).toBeGreaterThanOrEqual(101)
+        }
+      }
+    }
+  })
+
+  it('answer with one number as in her workbook, and estimate the big one first (not on the test page)', () => {
+    for (const tier of TIERS) {
+      const ex = ladder(7, tier, `est:${tier}`)
+      const top = ex.steps.filter((s) => /^rung3/.test(s.id))
+      expect(top[top.length - 1]!.answerType.kind).toBe('integer')
+      expect(ex.steps.some((s) => s.skillTarget.skillId === 'DIV.ESTIMATE.Friendly')).toBe(tier !== 'S3')
+    }
+    const supporting = (ex: GeneratedExercise) => ex.steps.filter((s) => s.skillTarget.role === 'supporting').map((s) => s.skillTarget.skillId)
+    for (const top of [6, 7, 8] as const) {
+      for (const tier of TIERS) {
+        const ids = supporting(ladder(top, tier, `once-school:${top}:${tier}`))
+        expect(new Set(ids).size).toBe(ids.length)
+      }
+    }
+  })
+
+  it('accepts estimates with passende getallen, the book\'s way too', () => {
+    expect(divisionEstimate({ N: 352, d: 4, q: 88, r: 0 }).accepted).toEqual(expect.arrayContaining([80, 90]))
+    expect(divisionEstimate({ N: 352, d: 4, q: 88, r: 0 }).canonical).toBe(90)
+    expect(divisionEstimate({ N: 848, d: 8, q: 106, r: 0 }).accepted).toContain(100)
+    expect(divisionEstimate({ N: 848, d: 8, q: 106, r: 0 }).accepted).not.toContain(200)
+    expect(divisionEstimate({ N: 414, d: 3, q: 138, r: 0 }).accepted).toEqual(expect.arrayContaining([100, 140]))
+    const step = ladder(7, 'S1', 'estimate-step').steps.find((s) => s.skillTarget.skillId === 'DIV.ESTIMATE.Friendly')!
+    expect(step.validate(step.expected).isCorrect).toBe(true)
+    expect(step.hintsNl).toHaveLength(3)
+  })
+
+  it('takes the chunks one at a time the first time, a zero in the answer included', () => {
+    expect(chunks({ q: 106 }).map((c) => c.k)).toEqual([100, 6])
+    expect(chunks({ q: 88 }).map((c) => c.k)).toEqual([80, 8])
+    for (let i = 0; i < 20; i++) {
+      const ex = ladder(8, 'S0', `chunks:${i}`)
+      const last = sums(ex).pop()!
+      const steps = ex.steps.filter((s) => /^rung4-\d$/.test(s.id))
+      expect(steps.map((s) => Number(s.expected))).toEqual(chunks(last).map((c) => c.k))
+      expect(steps.every((s) => s.widget?.type === 'column-division')).toBe(true)
+      const first = steps[0]!
+      const k = Number(first.expected)
+      expect(first.validate(String(k + 100)).feedbackNl).toContain('meer dan')
+      if (k > 100) expect(first.validate(String(k - 100)).feedbackNl).toContain('nog meer')
+      expect(first.validate(String(k - 1)).isCorrect).toBe(false)
+    }
+  })
+
+  it('hints delen met nullen with the table fact without the zeros', () => {
+    const ex = ladder(6, 'S2', 'zeros')
+    const step = ex.steps[ex.steps.length - 1]!
+    const { N, d } = sums(ex).pop()!
+    expect(step.hintsNl![0]).toContain(`${N} : ${d}`)
+    expect(step.hintsNl![0]).toContain(`${N / 10} :`)
+  })
+})
+
+describe('Delen met blokken: verhaaltjes with the 4-step plan', () => {
+  const tale = (tier: ScaffoldTier, seed: string, rung: Rung = 7) =>
+    generateExercise({ seed, tier, band: 'standard', purpose: 'growth', primarySkillId: STORY_SKILL, variant: storyVariant(rung) })
+
+  it('asks what to calculate, estimates, answers and checks with a multiplication', () => {
+    const ex = tale('S0', 'story')
+    expect(ex.steps.map((s) => s.id)).toEqual(['som', 'schat', 'antwoord', 'klopt'])
+    expect(ex.instructionNl).toContain('stappenplan')
+    const [som, , antwoord, klopt] = ex.steps
+    const q = Number(antwoord!.expected)
+    expect(String(som!.expected)).toMatch(/^\d+ : \d+$/)
+    expect(String(klopt!.expected)).toContain(`${q} ×`)
+    expect(som!.validate(som!.answerType.kind === 'choice' ? som!.answerType.options.find((o) => o.includes('×'))! : '').feedbackNl).toContain('deelsom')
+    for (const s of ex.steps) expect(s.validate(s.expected).isCorrect).toBe(true)
+  })
+
+  it('is a bare story on the test page, and small numbers early on', () => {
+    expect(tale('S3', 'bare').steps.map((s) => s.id)).toEqual(['antwoord'])
+    for (let i = 0; i < 20; i++) expect(Number(tale('S1', `small:${i}`, 3).steps.find((s) => s.id === 'antwoord')!.expected)).toBeLessThan(10)
+    expect(blokkenUnits(tale('S1', 'units').fingerprint)).toHaveLength(1)
   })
 })

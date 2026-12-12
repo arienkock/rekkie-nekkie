@@ -2080,3 +2080,16 @@ main > .path-view {
 .theme-blokken .exercise-card { border: 3px solid #5b3a1e; border-radius: 6px; }
 .theme-blokken .choice-inputs { flex-direction: column; align-items: stretch; }
 .theme-blokken .choice-option { text-align: left; white-space: normal; }
+
+/* Cijferend delen, laid out as on her squared workbook paper. */
+.column-division { margin: 0.75rem 0; display: inline-block; padding: 0.5rem 0.75rem; background: #fff;
+  background-image: linear-gradient(#cfd8ff 1px, transparent 1px), linear-gradient(90deg, #cfd8ff 1px, transparent 1px);
+  background-size: 1.5rem 1.5rem; border: 2px solid #8a9be8; border-radius: 6px; }
+.column-division table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 1.25rem; }
+.column-division td { padding: 0.1rem 0.4rem; min-width: 1.5rem; }
+.column-division td:first-child { text-align: right; min-width: 3.5rem; }
+.column-division td:last-child { text-align: right; min-width: 4rem; }
+.column-division .cd-head td:last-child { text-align: left; }
+.column-division .cd-head td { font-weight: 600; }
+.column-division .cd-left td:first-child { border-top: 2px solid #333; }
+.column-division figcaption { font-size: 0.85rem; margin-top: 0.25rem; }

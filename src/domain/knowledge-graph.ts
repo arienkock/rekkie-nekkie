@@ -284,6 +284,20 @@ export const KNOWLEDGE_GRAPH: KnowledgeGraphNode[] = [
     'Ik kan aan iemand anders uitleggen hoe delen met rest werkt, en een fout verbeteren.',
     'Chooses correct explanations of division with remainder, including diagnosing a peer error and checking with q × d + r.',
     ['DIV.REMAINDER.Compute'], []),
+  // School level (Cijferend delen, blok 3): estimate first, then divide in
+  // chunks of hundreds, tens and ones, and find the division in a story.
+  node('DIV.ESTIMATE.Friendly', [MD], 'div-estimate', 'Delingen schatten',
+    'Ik kan 352 : 4 schatten met een passend getal: 360 : 4 = 90.',
+    'Estimates a quotient by replacing the dividend (or both numbers) with compatible numbers.',
+    ['DIV.SCALE.CancelFactor', 'NUM.ROUND.Hundred'], []),
+  node('DIV.COLUMN.Partial', [MD], 'div-column', 'Cijferend delen',
+    'Ik kan 352 : 4 cijferend uitrekenen: eerst 80 × 4 = 320, dan 8 × 4 = 32. Samen 88.',
+    'Divides a three-digit number by a single digit in partial quotients of hundreds, tens and ones, including a zero in the quotient.',
+    ['DIV.REMAINDER.Chunk', 'DIV.SCALE.CancelFactor', 'DIV.ESTIMATE.Friendly'], ['zero-in-quotient']),
+  node('DIV.CONTEXT.FourStep', [MD], 'div-context', 'Deelsommen in verhaaltjes',
+    'Ik vind de deelsom in een verhaal, schat eerst en controleer mijn antwoord met een keersom.',
+    'Selects and solves a division from a story with the 4-step plan, checking with the inverse multiplication.',
+    ['DIV.FACT.Inverse', 'META.EQUATION.Select', 'META.CHECK.EstimateInverse'], ['groups', 'share']),
 
   // ---------- E. Tijd en geld ----------
   node('TIME.UNIT.HourMinute', [TG], 'time-units', '1 uur = 60 minuten',

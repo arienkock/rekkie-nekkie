@@ -118,21 +118,40 @@ export function BlockTowers({ total, size, material, mode }: { total: number; si
   )
 }
 
-/** The table of `size` as tiles; tapping one says whether it fits in `total`. */
+/**
+ * The table of `size` as tiles; tapping one says whether it fits in `total`.
+ * Big numbers get a row per place (100 ×, 200 × … / 10 ×, 20 × … / 1 × … 9 ×),
+ * the chunks of cijferend delen.
+ */
 export function TimesStrip({ total, size, mode }: { total: number; size: number; mode: string }) {
-  const [tens, setTens] = useState<number | null>(null)
-  const [ones, setOnes] = useState<number | null>(null)
   const q = Math.floor(total / size)
   const r = total - q * size
-  const chunk = q >= 10
+  const places = q >= 100 ? [100, 10, 1] : q >= 10 ? [10, 1] : [1]
+  const [picks, setPicks] = useState<Array<number | null>>(() => places.map(() => null))
+  const [last, setLast] = useState<number | null>(null)
   if (mode === 'hidden') {
     return <p className="times-strip-hidden muted">Hulp nodig? Kies Hint: dan zie je de tafel van {size}.</p>
   }
   const solved = mode === 'solved'
-  const base = chunk && tens !== null && tens * size <= total ? tens : 0
-  const room = total - base * size
-  const tensRow = chunk ? Array.from({ length: Math.min(4, Math.floor(q / 10) + 1) }, (_, i) => (i + 1) * 10) : []
-  const onesRow = Array.from({ length: chunk ? 9 : Math.max(10, q + 1) }, (_, i) => i + 1)
+  const chunk = places.length > 1
+  // What is left before each row: the fitting picks of the rows above are taken off.
+  const rooms: number[] = []
+  let room = total
+  places.forEach((_, i) => {
+    rooms.push(room)
+    const k = picks[i]
+    if (k != null && k * size <= room) room -= k * size
+  })
+  const answerOf = (place: number) => (Math.floor(q / place) % 10) * place
+  const rowTiles = (place: number, i: number) => {
+    if (!chunk) return Array.from({ length: Math.max(10, q + 1) }, (_, j) => j + 1)
+    const count = i === 0 ? Math.min(9, Math.floor(q / place) + 1) : 9
+    return Array.from({ length: count }, (_, j) => (j + 1) * place)
+  }
+  const pick = (i: number, k: number) => {
+    setPicks((old) => old.map((v, j) => (j === i ? k : j > i ? null : v)))
+    setLast(i)
+  }
 
   const tile = (k: number, picked: boolean, fits: boolean, onPick: () => void, answer: boolean) => (
     <button key={k} type="button" aria-pressed={picked}
@@ -144,32 +163,64 @@ export function TimesStrip({ total, size, mode }: { total: number; size: number;
   )
 
   const status = (() => {
-    if (solved) return chunk
-      ? `${Math.floor(q / 10) * 10} × ${size} + ${q % 10} × ${size} = ${q * size}, rest ${r}`
-      : `${q} × ${size} = ${q * size}, rest ${r}`
-    if (chunk && tens !== null) {
-      if (tens * size > total) return `${tens} × ${size} = ${tens * size} is meer dan ${total}: te veel.`
-      if (ones === null) return `${tens} × ${size} = ${tens * size} past. Dan blijft er ${room} over. Hoe vaak past ${size} daarin?`
+    if (solved) {
+      const parts = places.map(answerOf).filter((k) => k > 0)
+      return `${parts.map((k) => `${k} × ${size}`).join(' + ')} = ${q * size}${r ? `, rest ${r}` : ''}`
     }
-    const k = ones
-    if (k === null) return chunk ? `Tik eerst in de rij 10 ×, 20 ×, …: welke past in ${total}?` : `Tik de grootste keersom die past in ${total}.`
-    const limit = chunk ? room : total
+    if (last === null) return chunk ? `Begin in de bovenste rij: welke past in ${total}?` : `Tik de grootste keersom die past in ${total}.`
+    const k = picks[last]!
+    const limit = rooms[last]!
+    const place = places[last]!
     if (k * size > limit) return `${k} × ${size} = ${k * size} is meer dan ${limit}: te veel.`
+    if (place > 1 && k + place <= 9 * place && (k + place) * size <= limit) return `${k} × ${size} = ${k * size} past in ${limit}. Past er nog meer?`
+    const left = limit - k * size
+    if (last < places.length - 1) {
+      return left >= size
+        ? `${k} × ${size} = ${k * size} past. Dan blijft er ${left} over. Hoe vaak past ${size} daarin? Kijk in de rij eronder.`
+        : `${k} × ${size} = ${k * size} past. Dan blijft er ${left} over. Daar past geen ${size} meer in.`
+    }
     return `${k} × ${size} = ${k * size} past in ${limit}. Past er nog een keer ${size} bij?`
   })()
 
   return (
     <figure className="times-strip">
       <figcaption className="mc-title">{total} : {size} · de tafel van {size}</figcaption>
-      {chunk && (
-        <div className="times-row">
-          {tensRow.map((k) => tile(k, tens === k, k * size <= total, () => { setTens(k); setOnes(null) }, k === Math.floor(q / 10) * 10))}
+      {places.map((place, i) => (
+        <div className="times-row" key={place}>
+          {rowTiles(place, i).map((k) => tile(k, picks[i] === k, k * size <= rooms[i]!, () => pick(i, k), k === answerOf(place)))}
         </div>
-      )}
-      <div className="times-row">
-        {onesRow.map((k) => tile(k, ones === k, k * size <= (chunk ? room : total), () => setOnes(k), k === (chunk ? q % 10 : q)))}
-      </div>
+      ))}
       <p className="mc-status" aria-live="polite">{status}</p>
+    </figure>
+  )
+}
+
+/**
+ * Cijferend delen as in her workbook: the number, under it each chunk taken
+ * off with how often the divisor fits on the right, and what is left.
+ */
+export function ColumnDivision({ total, size, shown, done }: { total: number; size: number; shown: number; done: boolean }) {
+  const q = Math.floor(total / size)
+  const places = q >= 100 ? [100, 10, 1] : q >= 10 ? [10, 1] : [1]
+  const parts = places.map((place) => (Math.floor(q / place) % 10) * place).filter((k) => k > 0)
+  const rows: Array<{ left: string; mark: string; right: string; line: boolean }> = []
+  let left = total
+  parts.slice(0, shown).forEach((k) => {
+    rows.push({ left: String(k * size), mark: '−', right: String(k), line: false })
+    left -= k * size
+    rows.push({ left: String(left), mark: '', right: '', line: true })
+  })
+  return (
+    <figure className="column-division" aria-label={`${total} : ${size} onder elkaar`}>
+      <table>
+        <tbody>
+          <tr className="cd-head"><td>{total}</td><td colSpan={2}>: {size} = {done ? q : ''}</td></tr>
+          {rows.map((row, i) => (
+            <tr key={i} className={row.line ? 'cd-left' : ''}><td>{row.left}</td><td>{row.mark}</td><td>{row.right}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      {shown > 0 && !done && <figcaption className="muted">Links haal je eraf, rechts staat hoe vaak {size} erin past.</figcaption>}
     </figure>
   )
 }

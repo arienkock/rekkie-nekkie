@@ -45,7 +45,7 @@ import {
 import { validateSnapshot } from '../storage/validate-snapshot'
 import { voidEmptyTestPages } from './repair-empty-pages'
 import { blokkenReach, knownTables, planBlokkenItem } from './blokken-plan'
-import { blokkenUnits, type Rung } from '../generators/blokken'
+import { MAX_RUNG, blokkenUnits, parseBlokkenVariant, type Rung } from '../generators/blokken'
 
 import { DEFAULT_TABLES, TABLES, tableKnown } from '../generators/multiplication-facts'
 import type { ProeftoetsGroupResult, SessionResult } from '../domain/practice-types'
@@ -450,7 +450,7 @@ export class LearnerStore {
     if (!saved || !this.usage.currentPractice) return
     this.practiceMode = saved.track === 'blokken' ? 'blokken' : saved.mode
     if (saved.track === 'blokken') {
-      this.blokkenReach = Math.max(1, Math.min(5, Math.round(Number(saved.blokkenReach) || 2))) as Rung
+      this.blokkenReach = Math.max(1, Math.min(MAX_RUNG, Math.round(Number(saved.blokkenReach) || 2))) as Rung
       this.blokkenTables = Array.isArray(saved.blokkenTables) ? saved.blokkenTables.filter((n) => Number.isInteger(n) && n >= 2 && n <= 10) : []
     }
     this.selectedTables = saved.selectedTables
@@ -1203,6 +1203,12 @@ export class LearnerStore {
 
     const usageId = this.recorder?.trace.id ?? session.id
     this.finishUsage('completed', primaryAnswered ? (isBlock ? primaryCorrect : primaryCorrect && allFirstCorrect) : null)
+    // Delen met blokken: a stretch ladder done right first time, without
+    // help, raises her reach for the rest of the session.
+    const ladder = this.practiceMode === 'blokken' ? parseBlokkenVariant(ex.recipe?.variant) : null
+    if (ladder?.kind === 'ladder' && ladder.top! > this.blokkenReach && primaryCorrect && allFirstCorrect && session.hintLevel === 0) {
+      this.blokkenReach = ladder.top!
+    }
     this.sessionItemsDone += 1
     this.currentSession = null
     if (this.sessionItemsDone >= this.sessionTargetItems) finishPractice(this.usage, 'completed', this.clock.now())

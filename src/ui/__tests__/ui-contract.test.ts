@@ -33,6 +33,7 @@ const KNOWN_WIDGETS: WidgetSpec['type'][] = [
   'blokkie',
   'times-strip',
   'fact-family',
+  'column-division',
 ]
 
 const KNOWN_ANSWER_KINDS = ['integer', 'text', 'time', 'quotient-remainder', 'digits', 'money', 'choice', 'counts']
@@ -61,6 +62,7 @@ const REQUIRED_WIDGET_PROPS: Record<WidgetSpec['type'], string[]> = {
   blokkie: ['say', 'material'],
   'times-strip': ['total', 'size', 'mode'],
   'fact-family': ['a', 'b', 'product', 'show', 'mode'],
+  'column-division': ['total', 'size', 'shown', 'done'],
 }
 
 interface Case {

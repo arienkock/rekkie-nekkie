@@ -11,6 +11,12 @@
  *  - explain ('explain'): Blokkie, a block character learning the same
  *    thing, asks; she picks the explanation. Two choices at S0, three at
  *    S1, four at S2 (spot Blokkie's mistake), a whole explanation at S3.
+ *  - verhaal ('verhaal:<rung>'): a division in a story, with the book's
+ *    4-step plan: wat moet je uitrekenen, schat, reken uit, klopt het?
+ *
+ * The ladder's top rungs are her school's level (groep 6, Cijferend delen):
+ * delen met nullen (720 : 9), then 3-digit numbers in chunks of hundreds,
+ * tens and ones (352 : 4 = 80 + 8, 848 : 8 = 100 + 6), estimated first.
  *
  * Support fades from blocks to numbers (per tier, per rung):
  *  S0 blocks, each tower labelled with its multiplication (5, 10, 15 …),
@@ -29,17 +35,23 @@ import { BOOK } from '../domain/book-wording'
 import { SeededRng } from '../engine/rng'
 import type { GeneratorContext } from './types'
 import { parseIntAnswer } from './types'
-import { choiceStep, makeExercise } from './kit'
+import { choiceStep, estimateStep, makeExercise } from './kit'
 
 export const CHUNK_SKILL = 'DIV.REMAINDER.Chunk'
 export const EXPLAIN_SKILL = 'DIV.REMAINDER.Explain'
 export const FAMILY_SKILL = 'DIV.FACT.Inverse'
+export const ZEROS_SKILL = 'DIV.SCALE.CancelFactor'
+export const COLUMN_SKILL = 'DIV.COLUMN.Partial'
+export const ESTIMATE_SKILL = 'DIV.ESTIMATE.Friendly'
+export const STORY_SKILL = 'DIV.CONTEXT.FourStep'
 /** Skills only this route serves: never part of Rekenen or a lesson. */
-export const BLOKKEN_ONLY_SKILLS: SkillId[] = [CHUNK_SKILL, EXPLAIN_SKILL]
+export const BLOKKEN_ONLY_SKILLS: SkillId[] = [CHUNK_SKILL, EXPLAIN_SKILL, ESTIMATE_SKILL, COLUMN_SKILL, STORY_SKILL]
 export const isBlokkenOnlySkill = (id: string) => BLOKKEN_ONLY_SKILLS.includes(id)
 
-export type Rung = 1 | 2 | 3 | 4 | 5
-export const MAX_RUNG: Rung = 5
+export type Rung = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+export const MAX_RUNG: Rung = 8
+/** Rungs answered with one number, as in her workbook: no rest. */
+const isExactRung = (rung: Rung) => rung >= 6
 
 /** The skill each rung gives evidence on. */
 export const RUNG_SKILL: Record<Rung, SkillId> = {
@@ -48,6 +60,9 @@ export const RUNG_SKILL: Record<Rung, SkillId> = {
   3: 'DIV.REMAINDER.Compute',
   4: CHUNK_SKILL,
   5: CHUNK_SKILL,
+  6: ZEROS_SKILL,
+  7: COLUMN_SKILL,
+  8: COLUMN_SKILL,
 }
 
 /**
@@ -60,24 +75,28 @@ export const LADDERS: Record<Rung, Rung[]> = {
   3: [1, 2, 3],
   4: [1, 3, 4],
   5: [1, 3, 4, 5],
+  6: [1, 3, 6],
+  7: [1, 6, 7],
+  8: [1, 6, 7, 8],
 }
 
 // ---- Variants ----
 
-export type BlokkenKind = 'ladder' | 'familie' | 'explain'
+export type BlokkenKind = 'ladder' | 'familie' | 'explain' | 'verhaal'
 export interface BlokkenVariant { kind: BlokkenKind; top: Rung | null; tables: number[] }
 
 const withTables = (base: string, tables: readonly number[] = []) => (tables.length ? `${base};t=${tables.join('.')}` : base)
 export const ladderVariant = (top: Rung, tables?: readonly number[]) => withTables(`ladder:${top}`, tables)
 export const familyVariant = (tables?: readonly number[]) => withTables('familie', tables)
 export const explainVariant = (tables?: readonly number[]) => withTables('explain', tables)
+export const storyVariant = (rung: Rung, tables?: readonly number[]) => withTables(`verhaal:${rung}`, tables)
 export const EXPLAIN_VARIANT = 'explain'
 
 export function parseBlokkenVariant(variant: string | undefined): BlokkenVariant | null {
-  const m = variant?.match(/^(ladder:([1-5])|familie|explain)(?:;t=((?:10|[2-9])(?:\.(?:10|[2-9]))*))?$/)
+  const m = variant?.match(/^(?:(ladder|verhaal):([1-8])|(familie|explain))(?:;t=((?:10|[2-9])(?:\.(?:10|[2-9]))*))?$/)
   if (!m) return null
-  const tables = m[3] ? [...new Set(m[3].split('.').map(Number))].sort((a, b) => a - b) : []
-  const kind: BlokkenKind = m[2] ? 'ladder' : (m[1] as BlokkenKind)
+  const tables = m[4] ? [...new Set(m[4].split('.').map(Number))].sort((a, b) => a - b) : []
+  const kind = (m[1] ?? m[3]) as BlokkenKind
   return { kind, top: m[2] ? (Number(m[2]) as Rung) : null, tables }
 }
 
@@ -111,7 +130,59 @@ export function rungProblem(rng: SeededRng, rung: Rung, tables: readonly number[
     case 3: { const d = divisor(rng, 3, 9, tables); return make(d, rng.int(3, 9), rest(d, 0.15)) }
     case 4: { const d = divisor(rng, 2, 6, tables); return make(d, rng.int(11, 19), rest(d, 0.15)) }
     case 5: { const d = divisor(rng, 3, 9, tables); return make(d, rng.int(21, 39), rest(d, 0.15)) }
+    case 6: {
+      // Delen met nullen: 720 : 9 = 80 or 490 : 70 = 7, from a table fact.
+      const b = divisor(rng, 2, 9, tables)
+      const a = rng.int(2, 9)
+      return rng.next() < 0.5 ? make(b, 10 * a, 0) : make(10 * b, a, 0)
+    }
+    case 7: {
+      // A three-digit number, a two-digit answer: 352 : 4 = 88.
+      const d = divisor(rng, 3, 9, tables)
+      return make(d, rng.int(Math.max(21, Math.ceil(100 / d)), Math.min(99, Math.floor(999 / d))), 0)
+    }
+    case 8: {
+      // A three-digit answer, often with a zero in it: 848 : 8 = 106, 627 : 3 = 209.
+      const d = divisor(rng, 2, 9, tables)
+      const hi = Math.floor(999 / d)
+      let q = rng.int(101, hi)
+      if (rng.next() < 0.4) q = Math.floor(q / 100) * 100 + rng.int(1, 9)
+      if (q % 10 === 0) q += 1
+      return make(d, Math.min(q, hi), 0)
+    }
   }
+}
+
+/** The chunks of a division, one per place: 88 → 80 and 8; 106 → 100 and 6. */
+export function chunks({ q }: { q: number }): Array<{ place: number; k: number }> {
+  const places = q >= 100 ? [100, 10, 1] : q >= 10 ? [10, 1] : [1]
+  return places.map((place) => ({ place, k: (Math.floor(q / place) % 10) * place })).filter((c) => c.k > 0)
+}
+
+/** 106 or 209: a place without a chunk, the classic trap of cijferend delen. */
+const zeroInQuotient = (p: { q: number }) => p.q >= 100 && chunks(p).length < 3
+const placeName = (place: number) => (place === 100 ? 'honderdtallen' : 'tientallen')
+const firstThree = (place: number, d: number) => `${place} × ${d} = ${place * d}, ${2 * place} × ${d} = ${2 * place * d}, ${3 * place} × ${d} = ${3 * place * d}`
+
+/**
+ * Estimates that count (the book: "Bij het schatten gebruik je passende
+ * getallen"): the dividend made a multiple of d·10 or d·100 below or above
+ * (352 : 4 ≈ 360 : 4 = 90), and any round number close to the answer, which
+ * also lets both numbers change, as the book does (352 : 4 ≈ 400 : 5 = 80).
+ */
+export function divisionEstimate({ N, d, q }: DivisionProblem): { P: number; canonical: number; accepted: number[] } {
+  const m = q >= 100 ? 100 : 10
+  const unit = d * m
+  const lo = Math.floor(N / unit) * unit
+  const hi = lo + unit
+  const P = lo > 0 && N - lo <= hi - N ? lo : hi
+  const canonical = P / d
+  const close = (v: number, within: number) => v > 0 && Math.abs(v - q) <= within * q
+  const accepted = new Set([canonical, ...[lo / d, hi / d].filter((v) => close(v, 0.35))])
+  for (let v = m; v <= 2 * q; v += m) if (close(v, 0.2)) accepted.add(v)
+  // Big answers may be estimated finer too: 414 : 3 ≈ 420 : 3 = 140.
+  if (m === 100) for (let v = 10; v <= 2 * q; v += 10) if (close(v, 0.1)) accepted.add(v)
+  return { P, canonical, accepted: [...accepted].sort((a, b) => a - b) }
 }
 
 const MATERIALS = [
@@ -138,9 +209,15 @@ export function stripWidget(p: DivisionProblem, mode: StripMode): WidgetSpec {
   return { type: 'times-strip', props: { total: p.N, size: p.d, mode } }
 }
 
-function rungWidget(p: DivisionProblem, material: string, tier: GeneratorContext['tier']): WidgetSpec | null {
+/** The workbook's layout of cijferend delen: the chunks so far, and the answer when `done`. */
+export function columnWidget(p: DivisionProblem, shown: number, done = false): WidgetSpec {
+  return { type: 'column-division', props: { total: p.N, size: p.d, shown, done } }
+}
+
+function rungWidget(p: DivisionProblem, material: string, tier: GeneratorContext['tier'], rung: Rung): WidgetSpec | null {
   switch (tier) {
-    case 'S0': return towerWidget(p, material, 'guided')
+    // Hundreds of blocks help nobody: from delen met nullen on, the strip.
+    case 'S0': return rung >= 6 ? stripWidget(p, 'open') : towerWidget(p, material, 'guided')
     case 'S1': return stripWidget(p, 'open')
     case 'S2': return stripWidget(p, 'hidden')
     case 'S3': return null
@@ -148,23 +225,45 @@ function rungWidget(p: DivisionProblem, material: string, tier: GeneratorContext
 }
 
 /** "157 : 6: eerst 20 × 6 = 120, dan 6 × 6 = 36, en 1 over. Samen 26 rest 1." */
-export function chunkExplanation({ N, d, q, r }: DivisionProblem): string {
-  const tens = Math.floor(q / 10) * 10
-  const ones = q - tens
-  if (tens === 0) return `${N} : ${d} = ${q} rest ${r}, want ${q} × ${d} = ${q * d} en er blijven ${r} over.`
-  return `${N} : ${d}: eerst ${tens} × ${d} = ${tens * d}, dan ${ones} × ${d} = ${ones * d}, en ${r} over. Samen ${q} rest ${r}.`
+export function chunkExplanation(p: DivisionProblem): string {
+  const { N, d, q, r } = p
+  const cs = chunks(p)
+  if (q < 10) return r ? `${N} : ${d} = ${q} rest ${r}, want ${q} × ${d} = ${q * d} en er blijven ${r} over.` : `${N} : ${d} = ${q}, want ${q} × ${d} = ${N}.`
+  const answer = r ? `${q} rest ${r}` : `${q}`
+  if (cs.length === 1) return `${N} : ${d} = ${answer}, want ${q} × ${d} = ${q * d}${r ? ` en er blijven ${r} over` : ''}.`
+  const parts = cs.map((c) => `${c.k} × ${d} = ${c.k * d}`)
+  return `${N} : ${d}: eerst ${parts[0]}, dan ${parts.slice(1).join(', dan ')}${r ? `, en ${r} over` : ''}. Samen ${cs.map((c) => c.k).join(' + ')} = ${answer}.`
+}
+
+/** Delen met nullen: the table fact without the zeros, then the zeros. */
+function zeroHints({ N, d, q }: DivisionProblem): string[] {
+  const n = N / 10
+  if (d % 10 === 0) {
+    return [
+      `Kijk naar ${N} : ${d} zonder nullen: ${n} : ${d / 10} = ?`,
+      `Haal bij allebei een nul weg: ${N} : ${d} is net zoveel als ${n} : ${d / 10}.`,
+      `${q} × ${d} = ${N}.`,
+    ]
+  }
+  return [
+    `Kijk naar ${N} : ${d} zonder de nul: ${n} : ${d} = ?`,
+    `${n} : ${d} = ${q / 10}. ${N} is 10 keer zoveel als ${n}, dus de uitkomst ook.`,
+    `${q} × ${d} = ${N}.`,
+  ]
 }
 
 /** Hints that walk through the multiplication of this one sum, shallow to deep. */
-export function divisionHints({ N, d, q, r }: DivisionProblem): string[] {
+export function divisionHints(p: DivisionProblem): string[] {
+  const { N, d, q, r } = p
   if (q >= 10) {
-    const tens = Math.floor(q / 10) * 10
-    const ones = q - tens
-    const left = N - tens * d
+    const [first, ...rest] = chunks(p)
+    const left = N - first!.k * d
     return [
-      `Begin met tientallen: 10 × ${d} = ${10 * d}, 20 × ${d} = ${20 * d}, 30 × ${d} = ${30 * d}. Welke past nog in ${N}?`,
-      `${tens} × ${d} = ${tens * d}. Dan blijven er ${left} over. Hoe vaak past ${d} in ${left}?`,
-      `${ones} × ${d} = ${ones * d}. Samen ${tens} + ${ones} = ${q} keer ${d}. Hoeveel blijft er over van ${left}?`,
+      `Begin met ${placeName(first!.place)}: ${firstThree(first!.place, d)}. Welke past nog in ${N}?`,
+      `${first!.k} × ${d} = ${first!.k * d}. Dan blijven er ${left} over.${left >= d ? ` Hoe vaak past ${d} in ${left}?` : ''}`,
+      rest.length
+        ? `${rest.map((c) => `${c.k} × ${d} = ${c.k * d}`).join(', ')}. Samen ${[first!, ...rest].map((c) => c.k).join(' + ')} = ${q} keer ${d}.${r ? ' Hoeveel blijft er dan nog over?' : ''}`
+        : r ? `Er past geen ${d} meer in ${left}: dat is de rest.` : `Dus ${N} : ${d} = ?`,
     ]
   }
   const near = [q - 1, q, q + 1].filter((k) => k >= 1).map((k) => `${k} × ${d} = ${k * d}`).join(', ')
@@ -177,10 +276,27 @@ export function divisionHints({ N, d, q, r }: DivisionProblem): string[] {
   ]
 }
 
-function rungStep({ id, p, material, skill, role, tier }: {
-  id: string; p: DivisionProblem; material: Material; skill: SkillId; role: 'primary' | 'supporting'; tier: GeneratorContext['tier']
+function rungStep({ id, p, material, skill, role, tier, rung }: {
+  id: string; p: DivisionProblem; material: Material; skill: SkillId; role: 'primary' | 'supporting'; tier: GeneratorContext['tier']; rung: Rung
 }): GeneratedStep {
   const { N, d, q, r } = p
+  if (isExactRung(rung)) {
+    // As in her workbook: one number, no rest.
+    return {
+      id,
+      promptNl: tier === 'S0' || tier === 'S1'
+        ? `${N} : ${d} = ? ${rung === 6 ? 'Kijk naar de nullen.' : `Begin met ${placeName(chunks(p)[0]!.place)}.`}`
+        : `${N} : ${d} =`,
+      answerType: { kind: 'integer' },
+      solutionNl: chunkExplanation(p),
+      skillTarget: { skillId: skill, role },
+      revealsAnswer: true,
+      expected: q,
+      widget: rungWidget(p, material.id, tier, rung),
+      hintsNl: rung === 6 ? zeroHints(p) : divisionHints(p),
+      validate: divideValidator(N, d, q),
+    }
+  }
   const blocks = tier === 'S0'
   return {
     id,
@@ -191,7 +307,7 @@ function rungStep({ id, p, material, skill, role, tier }: {
     skillTarget: { skillId: skill, role },
     revealsAnswer: true,
     expected: { quotient: String(q), remainder: String(r) },
-    widget: rungWidget(p, material.id, tier),
+    widget: rungWidget(p, material.id, tier, rung),
     hintsNl: divisionHints(p),
     validate(answer) {
       const a = (answer && typeof answer === 'object' ? answer : {}) as Record<string, string | number>
@@ -239,27 +355,120 @@ function climbingProblems(rng: SeededRng, rungs: readonly Rung[], tables: readon
 
 const sumKey = (p: { N: number; d: number }) => `${p.N}/${p.d}`
 
+/** "Schat eerst het antwoord": a number, as in her workbook. */
+function estimateDivision(id: string, p: DivisionProblem, role: 'primary' | 'supporting' = 'supporting', label = ''): GeneratedStep {
+  const { N, d, q } = p
+  const { P, canonical, accepted } = divisionEstimate(p)
+  const m = q >= 100 ? 100 : 10
+  return {
+    ...estimateStep({
+      id, prompt: `${label}Schat eerst het antwoord. ${N} : ${d} ≈`, skill: ESTIMATE_SKILL, role,
+      solution: `${N} : ${d} ≈ ${P} : ${d} = ${canonical}`, accepted, canonical, exact: q,
+      how: `${N} is ongeveer ${P}, en ${P} : ${d} = ${canonical}.`,
+    }),
+    hintsNl: [
+      `Maak van ${N} een passend getal: een getal uit de tafel van ${d} met ${m === 100 ? 'twee nullen' : 'een nul'} erachter.`,
+      `${N} is ongeveer ${P}. Zonder ${m === 100 ? 'nullen' : 'nul'}: ${P / m} : ${d} = ${canonical / m}.`,
+      `${P} : ${d} = ${canonical}.`,
+    ],
+  }
+}
+
+/**
+ * Cijferend delen step by step (S0), laid out as in her workbook: a chunk of
+ * hundreds or tens first, then what is left, then add the chunks up.
+ */
+function columnSteps(idBase: string, p: DivisionProblem, skill: SkillId, role: 'primary' | 'supporting'): GeneratedStep[] {
+  const { N, d, q } = p
+  const cs = chunks(p)
+  let left = N
+  const steps: GeneratedStep[] = cs.map((c, i) => {
+    const before = left
+    left -= c.k * d
+    const after = left
+    const choose = c.place > 1 ? ` Kies ${c.place}, ${2 * c.place}, ${3 * c.place} …` : ''
+    const digit = c.k / c.place
+    const near = [digit - 1, digit, digit + 1].filter((j) => j >= 1 && j <= 9)
+      .map((j) => `${j * c.place} × ${d} = ${j * c.place * d}`).join(', ')
+    return {
+      id: `${idBase}-${i + 1}`,
+      promptNl: i === 0
+        ? `${N} : ${d}. Begin met ${placeName(c.place)}: hoe vaak past ${d} in ${N}?${choose}`
+        : `Er ${before === 1 ? 'blijft' : 'blijven'} ${before} over. Hoe vaak past ${d} in ${before}?${choose}`,
+      answerType: { kind: 'integer' },
+      solutionNl: `${c.k} × ${d} = ${c.k * d}`,
+      skillTarget: { skillId: skill, role },
+      revealsAnswer: true,
+      expected: c.k,
+      widget: columnWidget(p, i),
+      hintsNl: c.place > 1
+        ? [
+            `Denk aan de tafel van ${d}, met ${c.place === 100 ? 'twee nullen' : 'een nul'} erachter: ${c.place} × ${d} = ${c.place * d}.`,
+            `${near}. Welke past nog in ${before}?`,
+            `${c.k} × ${d} = ${c.k * d} past nog in ${before}.`,
+          ]
+        : [`Zoek in de tafel van ${d}: welke past nog in ${before}?`, `${near}.`, `${c.k} × ${d} = ${c.k * d}.`],
+      validate(answer) {
+        const v = parseIntAnswer(answer as string | number)
+        if (v === null) return { isCorrect: false, feedbackNl: 'Vul een heel getal in.', misconceptionId: null, invalidFormat: true }
+        if (v === c.k) return { isCorrect: true, feedbackNl: `Ja: ${c.k} × ${d} = ${c.k * d}. Er ${after === 1 ? 'blijft' : 'blijven'} ${after} over.`, misconceptionId: null }
+        if (v * d > before) return { isCorrect: false, feedbackNl: `${v} × ${d} = ${v * d}. Dat is meer dan ${before}.`, misconceptionId: null }
+        if (c.place > 1 && v % c.place !== 0) return { isCorrect: false, feedbackNl: `Kies een rond getal: ${c.place}, ${2 * c.place}, ${3 * c.place} …`, misconceptionId: null }
+        return { isCorrect: false, feedbackNl: `${v} × ${d} = ${v * d} past, maar er past nog meer. Probeer een groter getal.`, misconceptionId: null }
+      },
+    }
+  })
+  const ks = cs.map((c) => c.k)
+  steps.push({
+    id: `${idBase}-som`,
+    promptNl: `Tel op wat rechts staat. ${N} : ${d} =`,
+    answerType: { kind: 'integer' },
+    solutionNl: chunkExplanation(p),
+    skillTarget: { skillId: skill, role },
+    revealsAnswer: true,
+    expected: q,
+    widget: columnWidget(p, cs.length),
+    hintsNl: [`Rechts staat hoe vaak ${d} erin paste: ${ks.join(' en ')}.`, `Tel ze op: ${ks.join(' + ')} = ?`, `${ks.join(' + ')} = ${q}.`],
+    validate: divideValidator(N, d, q),
+  })
+  return steps
+}
+
 function ladder(ctx: GeneratorContext, rng: SeededRng, top: Rung, tables: readonly number[]): GeneratedExercise {
   if (RUNG_SKILL[top] !== ctx.primarySkillId) throw new Error(`blokken: ladder ${top} is not ${ctx.primarySkillId}`)
   const rungs = LADDERS[top]
   const material = rng.pick(MATERIALS)
   const problems = climbingProblems(rng, rungs, tables)
-  const steps = problems.map((p, i) => {
-    const skill = RUNG_SKILL[rungs[i]!]
-    return rungStep({ id: `rung${i + 1}`, p, material, skill, role: skill === ctx.primarySkillId ? 'primary' : 'supporting', tier: ctx.tier })
+  const steps = problems.flatMap((p, i) => {
+    const rung = rungs[i]!
+    const skill = RUNG_SKILL[rung]
+    const role = skill === ctx.primarySkillId ? 'primary' : 'supporting'
+    const id = `rung${i + 1}`
+    // The big one at school level: estimate first (not on the test page),
+    // and the first time the chunks one by one.
+    if (rung >= 7 && i === problems.length - 1 && ctx.tier !== 'S3') {
+      return [
+        estimateDivision(`${id}-schat`, p),
+        ...(ctx.tier === 'S0' ? columnSteps(id, p, skill, role) : [rungStep({ id, p, material, skill, role, tier: ctx.tier, rung })]),
+      ]
+    }
+    return [rungStep({ id, p, material, skill, role, tier: ctx.tier, rung })]
   })
   const last = problems[problems.length - 1]!
   return makeExercise(ctx, rng, {
     archetypeId: 'blokken-ladder',
     instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit
-      : ctx.tier === 'S0' ? 'Bouw torens. Bij elke toren staat de keersom: 1 ×, 2 ×, 3 × … Van klein naar groot!'
-        : 'Delen is terugrekenen met de tafel: hoe vaak past het erin? Van klein naar groot!',
+      : top >= 7 ? 'Van klein naar groot. Bij de grote som: schat eerst het antwoord.'
+        : ctx.tier === 'S0' && top < 6 ? 'Bouw torens. Bij elke toren staat de keersom: 1 ×, 2 ×, 3 × … Van klein naar groot!'
+          : 'Delen is terugrekenen met de tafel: hoe vaak past het erin? Van klein naar groot!',
     steps,
     widget: null,
     supportingSkillIds: [...new Set(steps.map((s) => s.skillTarget.skillId).filter((id) => id !== ctx.primarySkillId))],
-    representation: ctx.tier === 'S0' ? 'manipulative' : ctx.tier === 'S1' ? 'pictorial' : 'symbolic',
-    variationTags: [`ladder:${top}`, last.r === 0 ? 'exact' : 'non-exact'],
-    explanationNl: problems.map(chunkExplanation).concat('De rest is altijd kleiner dan het getal waardoor je deelt.'),
+    representation: ctx.tier === 'S0' && top < 6 ? 'manipulative' : ctx.tier === 'S1' ? 'pictorial' : 'symbolic',
+    variationTags: [`ladder:${top}`, last.r === 0 ? 'exact' : 'non-exact', ...(zeroInQuotient(last) ? ['zero-in-quotient'] : [])],
+    explanationNl: problems.map(chunkExplanation).concat(top >= 6
+      ? 'Controleer met een keersom: uitkomst × deler = het getal waarmee je begon.'
+      : 'De rest is altijd kleiner dan het getal waardoor je deelt.'),
     hintsNl: [],
     fingerprint: `blokken:ladder:${problems.map(sumKey).join(',')}`,
   })
@@ -678,6 +887,91 @@ function explain(ctx: GeneratorContext, rng: SeededRng, tables: readonly number[
   })
 }
 
+// ---- Verhaaltjes: the book's 4-step plan ----
+
+interface Story { kind: 'groups' | 'share'; unit: string; text: (N: number, d: number) => string }
+
+const STORIES: Story[] = [
+  { kind: 'groups', unit: 'torens', text: (N, d) => `Je hebt ${N} blokken. Elke toren is ${d} blokken hoog. Hoeveel torens kun je bouwen?` },
+  { kind: 'groups', unit: 'lantaarns', text: (N, d) => `Een lantaarn kost ${d} munten. Blokkie heeft ${N} munten uitgegeven aan lantaarns. Hoeveel lantaarns heeft Blokkie gekocht?` },
+  { kind: 'groups', unit: 'kisten', text: (N, d) => `In een kist passen ${d} ijsblokken. Je hebt ${N} ijsblokken. Hoeveel kisten maak je vol?` },
+  { kind: 'share', unit: 'appels', text: (N, d) => `${d} vrienden verdelen ${N} appels eerlijk. Hoeveel appels krijgt elke vriend?` },
+  { kind: 'share', unit: 'munten', text: (N, d) => `Blokkie koopt ${d} kisten en betaalt in totaal ${N} munten. Hoeveel munten kost één kist?` },
+  { kind: 'share', unit: 'stenen', text: (N, d) => `Een mijnkarretje rijdt ${d} keer. In totaal vervoert het ${N} stenen. Hoeveel stenen waren dat per keer?` },
+]
+
+/** A division without rest at the rung's size, for a story. */
+function exactProblem(rng: SeededRng, rung: Rung, tables: readonly number[]): DivisionProblem {
+  const p = rungProblem(rng, rung, tables)
+  return { N: p.q * p.d, d: p.d, q: p.q, r: 0 }
+}
+
+function story(ctx: GeneratorContext, rng: SeededRng, rung: Rung, tables: readonly number[]): GeneratedExercise {
+  if (ctx.primarySkillId !== STORY_SKILL) throw new Error(`blokken: verhaal is ${STORY_SKILL}, not ${ctx.primarySkillId}`)
+  const p = exactProblem(rng, rung, tables)
+  const { N, d, q } = p
+  const s = rng.pick(STORIES)
+  const sum = `${N} : ${d}`
+  const wrongSums: Record<string, string> = {
+    [`${N} × ${d}`]: `Dan krijg je ${N * d}: veel meer dan ${N}. Je verdeelt ${N}, dus het is een deelsom.`,
+    [`${N} − ${d}`]: s.kind === 'groups'
+      ? `Dan haal je er maar één keer ${d} af. Je wilt weten hoe vaak ${d} in ${N} past.`
+      : `Dan haal je er maar ${d} af. Je verdeelt ${N} over ${d}: dat is delen.`,
+    [`${N} + ${d}`]: `Plussen maakt het meer. Je verdeelt ${N}: dat is delen.`,
+  }
+  const wrong = Object.keys(wrongSums).slice(0, ctx.tier === 'S0' ? 2 : 3)
+  const supported = ctx.tier !== 'S3'
+  const check = `${q} × ${d} = ${N}`
+  const steps: GeneratedStep[] = [
+    ...(supported ? [choiceStep({
+      id: 'som', prompt: 'Stap 2: Wat moet je uitrekenen?', skill: 'META.EQUATION.Select', role: 'supporting',
+      options: rng.shuffle([sum, ...wrong]), answer: sum, solution: sum, reveals: false,
+      ok: `Ja: ${N} verdelen${s.kind === 'groups' ? ` in groepjes van ${d}` : ` over ${d}`} is ${sum}.`,
+      wrong: (picked) => wrongSums[picked] ?? null,
+    })] : []),
+    ...(supported && q >= 10 ? [estimateDivision('schat', p, 'supporting', 'Stap 3: ')] : []),
+    {
+      id: 'antwoord',
+      promptNl: supported ? `Stap 3: Wat is je antwoord? ${sum} = (in ${s.unit})` : `Wat is je antwoord? (in ${s.unit})`,
+      answerType: { kind: 'integer', unit: s.unit },
+      solutionNl: `${sum} = ${q} ${s.unit}`,
+      skillTarget: { skillId: STORY_SKILL, role: 'primary' },
+      revealsAnswer: true,
+      expected: q,
+      widget: ctx.tier === 'S3' ? null : stripWidget(p, ctx.tier === 'S2' ? 'hidden' : 'open'),
+      hintsNl: supported ? (q >= 10 ? divisionHints(p) : [`Welk getal keer ${d} is ${N}? □ × ${d} = ${N}`, `Zoek in de tafel van ${d}.`, `${q} × ${d} = ${N}.`])
+        : ['Stap 1: maak een tekening. Wat weet je, wat zoek je?', 'Stap 2: wat moet je uitrekenen? Je verdeelt: dat is een deelsom.', `${sum} = ?`],
+      validate: divideValidator(N, d, q),
+    },
+    ...(supported ? [choiceStep({
+      id: 'klopt', prompt: 'Stap 4: Klopt je antwoord? Welke som laat het zien?', skill: 'META.CHECK.EstimateInverse', role: 'supporting',
+      options: rng.shuffle([check, `${q} + ${d} = ${q + d}`, `${N} − ${q} = ${N - q}`]), answer: check, solution: `${check}. Het klopt.`, reveals: false,
+      ok: `Ja: ${q} keer ${d} is weer ${N}. Het klopt!`,
+      wrong: () => `Bij delen controleer je met een keersom: ${q} × ${d} = ?`,
+    })] : []),
+  ]
+  return makeExercise(ctx, rng, {
+    archetypeId: 'blokken-verhaal',
+    instructionNl: `${supported ? BOOK.stappenplan : BOOK.schrijfBerekening} ${s.text(N, d)}`,
+    steps,
+    widget: null,
+    supportingSkillIds: [...new Set(steps.map((x) => x.skillTarget.skillId).filter((id) => id !== STORY_SKILL))],
+    representation: 'story',
+    variationTags: [s.kind],
+    explanationNl: [
+      `${sum} = ${q} ${s.unit}.`,
+      ...(q >= 10 ? [`Schatting: ${divisionEstimate(p).P} : ${d} = ${divisionEstimate(p).canonical}. Het antwoord ligt in de buurt.`] : []),
+      `Controle: ${check}.`,
+    ],
+    hintsNl: [
+      'Stap 1: maak een tekening. Wat weet je, wat zoek je?',
+      'Stap 2: verdeel je eerlijk, of maak je groepjes? Dan is het een deelsom.',
+      'Stap 4: controleer met een keersom: antwoord × deler = het getal uit het verhaal.',
+    ],
+    fingerprint: `blokken:verhaal:${sumKey(p)}`,
+  })
+}
+
 /**
  * Entry point for the route's variants, and the registered generator of its
  * own skills. Without a variant (a test page, the all-skills checks), the
@@ -689,23 +983,36 @@ export function generateBlokken(ctx: GeneratorContext): GeneratedExercise {
   const tables = v?.tables ?? []
   if (v?.kind === 'ladder') return ladder(ctx, rng, v.top!, tables)
   if (v?.kind === 'familie') return family(ctx, rng, tables)
+  if (v?.kind === 'verhaal') return story(ctx, rng, v.top!, tables)
   if (ctx.primarySkillId === EXPLAIN_SKILL) return explain(ctx, rng, tables)
-  if (ctx.primarySkillId === CHUNK_SKILL) return single(ctx, rng)
+  if (ctx.primarySkillId === STORY_SKILL) return story(ctx, rng, ctx.band === 'easier' ? 4 : 7, tables)
+  if (ctx.primarySkillId === CHUNK_SKILL || ctx.primarySkillId === COLUMN_SKILL || ctx.primarySkillId === ESTIMATE_SKILL) return single(ctx, rng)
   throw new Error(`blokken: unsupported ${ctx.primarySkillId} ${ctx.variant ?? ''}`)
 }
 
-/** One large division (a test-page line, or the chunk skill outside a ladder). */
+/** One large division (a test-page line, or one of these skills outside a ladder). */
 function single(ctx: GeneratorContext, rng: SeededRng): GeneratedExercise {
-  const p = rungProblem(rng, ctx.band === 'harder' ? 5 : 4)
+  const column = ctx.primarySkillId !== CHUNK_SKILL
+  const rung: Rung = column ? (ctx.band === 'harder' ? 8 : 7) : ctx.band === 'harder' ? 5 : 4
+  const p = rungProblem(rng, rung)
   const material = rng.pick(MATERIALS)
+  const role = (skill: SkillId) => (skill === ctx.primarySkillId ? 'primary' : 'supporting')
+  const steps = ctx.primarySkillId === ESTIMATE_SKILL
+    ? [estimateDivision('schat', p, 'primary')]
+    : [
+        ...(column && ctx.tier !== 'S3' ? [estimateDivision('schat', p)] : []),
+        rungStep({ id: 'answer', p, material, skill: ctx.primarySkillId, role: role(ctx.primarySkillId), tier: ctx.tier, rung }),
+      ]
   return makeExercise(ctx, rng, {
     archetypeId: 'blokken-ladder',
-    instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit : 'Begin met 10 × de deler, dat gaat snel. Hoe vaak past hij erin, en wat blijft er over?',
-    steps: [rungStep({ id: 'answer', p, material, skill: CHUNK_SKILL, role: 'primary', tier: ctx.tier })],
+    instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit
+      : column ? BOOK.rekenUitSchatEerst
+        : 'Begin met 10 × de deler, dat gaat snel. Hoe vaak past hij erin, en wat blijft er over?',
+    steps,
     widget: null,
-    supportingSkillIds: [],
-    representation: ctx.tier === 'S3' ? 'symbolic' : ctx.tier === 'S0' ? 'manipulative' : 'pictorial',
-    variationTags: [p.r === 0 ? 'exact' : 'non-exact'],
+    supportingSkillIds: [...new Set(steps.map((x) => x.skillTarget.skillId).filter((id) => id !== ctx.primarySkillId))],
+    representation: ctx.tier === 'S3' ? 'symbolic' : ctx.tier === 'S0' && !column ? 'manipulative' : 'pictorial',
+    variationTags: [p.r === 0 ? 'exact' : 'non-exact', ...(zeroInQuotient(p) ? ['zero-in-quotient'] : [])],
     explanationNl: [chunkExplanation(p)],
     hintsNl: [],
     fingerprint: `blokken:ladder:${sumKey(p)}`,

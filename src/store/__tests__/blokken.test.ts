@@ -9,7 +9,7 @@ import { MemoryDriver } from '../../storage/persistence'
 import type { UsageClock } from '../../analytics/usage'
 import type { LearnerSnapshot } from '../../domain/types'
 import { BLOKKEN_PATTERN, blokkenReach, knownTables, planBlokkenItem } from '../blokken-plan'
-import { BLOKKEN_ONLY_SKILLS, CHUNK_SKILL, EXPLAIN_SKILL, blokkenUnits } from '../../generators/blokken'
+import { BLOKKEN_ONLY_SKILLS, CHUNK_SKILL, EXPLAIN_SKILL, blokkenUnits, type Rung } from '../../generators/blokken'
 import { newSkillState } from '../../engine/evidence'
 import { validateSnapshot } from '../../storage/validate-snapshot'
 
@@ -74,15 +74,20 @@ describe('Delen met blokken route', () => {
   })
 
   it('plans ladders up and down around her reach, and the reach grows with the graph', () => {
-    const tops = (reach: 2 | 3 | 4 | 5) => BLOKKEN_PATTERN.map((_, i) => planBlokkenItem(i, reach)).filter((p) => p.kind === 'ladder').map((p) => Number(p.variant.split(':')[1]))
+    const tops = (reach: Rung) => BLOKKEN_PATTERN.map((_, i) => planBlokkenItem(i, reach)).filter((p) => p.kind === 'ladder').map((p) => Number(p.variant.split(':')[1]))
     expect(tops(3)).toEqual([2, 4, 3])
-    expect(tops(5)).toEqual([4, 5, 5])
+    expect(tops(5)).toEqual([4, 6, 5])
+    expect(tops(8)).toEqual([7, 8, 8])
     const states: LearnerSnapshot['skills'] = {}
     expect(blokkenReach(states)).toBe(2)
     states['DIV.REMAINDER.Compute'] = { ...newSkillState('DIV.REMAINDER.Compute'), exposureCount: 3, masteryProbability: 0.8 }
     expect(blokkenReach(states)).toBe(4)
     states[CHUNK_SKILL] = { ...newSkillState(CHUNK_SKILL), exposureCount: 3, masteryProbability: 0.8 }
-    expect(blokkenReach(states)).toBe(5)
+    expect(blokkenReach(states)).toBe(6)
+    states['DIV.SCALE.CancelFactor'] = { ...newSkillState('DIV.SCALE.CancelFactor'), exposureCount: 3, masteryProbability: 0.8 }
+    expect(blokkenReach(states)).toBe(7)
+    states['DIV.COLUMN.Partial'] = { ...newSkillState('DIV.COLUMN.Partial'), exposureCount: 3, masteryProbability: 0.8 }
+    expect(blokkenReach(states)).toBe(8)
   })
 
   it('is never served by Rekenen, even once she has practised it', () => {
@@ -149,6 +154,42 @@ describe('Delen met blokken: no repeats, hints per step, built on her tables', (
     clock.advance(60_000)
     expect(store.requestHint()).toBe(ex.steps[1]!.hintsNl![0])
     expect(store.currentSession!.hintLevel).toBe(1)
+  })
+
+  it('climbs within a session: a stretch ladder done right raises the next one', () => {
+    const clock = new TestClock()
+    const store = new LearnerStore('blokken-climb', new MemoryDriver(), clock)
+    store.snapshot.skills['DIV.REMAINDER.Compute'] = { ...newSkillState('DIV.REMAINDER.Compute'), exposureCount: 3, masteryProbability: 0.8 }
+    store.startSession('blokken')
+    expect(store.blokkenReach).toBe(4)
+    const tops: number[] = []
+    while (store.currentSession) {
+      const ex = solveCurrent(store, clock)
+      if (ex.archetypeId === 'blokken-ladder') tops.push(Number(ex.recipe!.variant!.split(/[:;]/)[1]))
+      store.nextExercise()
+    }
+    expect(tops).toEqual([3, 5, 5])
+  })
+
+  it('runs a whole session at her school level: 3-digit sums, estimates and a story', () => {
+    const clock = new TestClock()
+    const store = new LearnerStore('blokken-school', new MemoryDriver(), clock)
+    for (const id of ['DIV.REMAINDER.Chunk', 'DIV.SCALE.CancelFactor', 'DIV.COLUMN.Partial']) {
+      store.snapshot.skills[id] = { ...newSkillState(id), exposureCount: 3, masteryProbability: 0.8 }
+    }
+    store.startSession('blokken')
+    expect(store.blokkenReach).toBe(8)
+    const kinds: string[] = []
+    let biggest = 0
+    while (store.currentSession) {
+      const ex = solveCurrent(store, clock)
+      kinds.push(ex.archetypeId)
+      for (const u of blokkenUnits(ex.fingerprint)) biggest = Math.max(biggest, Number(u.split('/')[0]) || 0)
+      store.nextExercise()
+    }
+    expect(kinds).toContain('blokken-verhaal')
+    expect(biggest).toBeGreaterThanOrEqual(200)
+    expect(store.snapshot.skills['DIV.ESTIMATE.Friendly']?.exposureCount ?? 0).toBeGreaterThan(0)
   })
 
   it('builds on the tables she knows', () => {
