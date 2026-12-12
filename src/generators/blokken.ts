@@ -211,7 +211,7 @@ interface ExplainQuestion {
 
 const blokkie = (text: string) => `Blokkie: "${text}"`
 
-function explainStep(rng: SeededRng, id: string, q: ExplainQuestion, material: string, tier: GeneratorContext['tier'], prompt = 'Wat zeg je tegen Blokkie?'): GeneratedStep {
+function explainStep(rng: SeededRng, id: string, q: ExplainQuestion, material: string, tier: GeneratorContext['tier'], prompt = 'Tik op wat je tegen Blokkie zegt.'): GeneratedStep {
   const options = rng.shuffle([q.answer, ...q.wrong.map((w) => w.text)])
   return choiceStep({
     id,
@@ -429,7 +429,7 @@ function explainWhole(rng: SeededRng, material: string, ctx: GeneratorContext): 
     ],
   }
   return [first, second, third].map((question, i) =>
-    explainStep(rng, `explain${i + 1}`, question, material, ctx.tier, ['Wat doet Blokkie eerst?', 'En dan?', 'Wat is het antwoord?'][i]))
+    explainStep(rng, `explain${i + 1}`, question, material, ctx.tier, ['Tik: wat doet Blokkie eerst?', 'Tik: en dan?', 'Tik: wat is het antwoord?'][i]))
 }
 
 const EXPLAIN_HINTS = [

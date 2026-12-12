@@ -1720,6 +1720,29 @@ main > .path-view {
   cursor: pointer;
 }
 
+/* Choices must read as buttons, not as text: a radio circle, a raised
+   bottom edge that presses down, and a hover/press response. */
+.choice-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom-width: 4px;
+  box-shadow: 0 2px 0 rgba(47, 42, 51, 0.08);
+}
+.choice-option::before {
+  content: '';
+  flex: none;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+}
+.choice-option:hover { border-color: var(--accent); }
+.choice-option:active { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
+.choice-option.selected::before { border-color: var(--accent); background: radial-gradient(var(--accent) 0 4px, var(--surface) 5px); }
+
 .choice-option.selected {
   border-color: var(--accent);
   background: var(--accent-soft);
@@ -1989,6 +2012,10 @@ main > .path-view {
 .mc-more { font-weight: 600; align-self: center; margin-left: 4px; }
 .mc-caption { font-size: 0.8rem; text-align: center; line-height: 1.2; }
 .mc-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+/* Build buttons look like the blocks they place: raised, green, clearly pressable. */
+.mc-controls .mc-build { background: #5aa83a; border: 2px solid #2f6b1c; border-bottom-width: 5px; color: #fff; font-weight: 700; }
+.mc-controls .mc-build:disabled { background: #d9d9d9; border-color: #b5b5b5; color: #6f6f6f; cursor: not-allowed; }
+.mc-controls .mc-build:active:not(:disabled) { border-bottom-width: 2px; transform: translateY(3px); }
 .mc-status { margin: 6px 0 0; }
 
 /* Pixel blocks: flat colours with a darker rim, drawn in CSS. */

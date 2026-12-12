@@ -88,11 +88,11 @@ export function BlockTowers({ total, size, material, mode }: { total: number; si
       </div>
       {interactive && (
         <div className="mc-controls">
-          <button type="button" className="btn small" disabled={left < size} onClick={() => setBuilt((n) => n + 1)}>
+          <button type="button" className="btn small mc-build" disabled={left < size} onClick={() => setBuilt((n) => n + 1)}>
             ＋ 1 toren
           </button>
           {big && (
-            <button type="button" className="btn small" disabled={left < 10 * size} onClick={() => setBuilt((n) => n + 10)}>
+            <button type="button" className="btn small mc-build" disabled={left < 10 * size} onClick={() => setBuilt((n) => n + 10)}>
               ＋ 10 torens
             </button>
           )}
@@ -105,7 +105,7 @@ export function BlockTowers({ total, size, material, mode }: { total: number; si
         <p className="mc-status" aria-live="polite">
           {mode === 'guided' ? `Torens: ${towers} · Blokken over: ${left}` : `Blokken over: ${left}`}
           {mode === 'guided' && finished && towers > 0 && <><br /><strong>Er past geen toren meer bij. Wat over is, is de rest.</strong></>}
-          {mode === 'guided' && towers === 0 && <><br />Tik op ＋ 1 toren om te bouwen.</>}
+          {towers === 0 && <><br />Tik op ＋ 1 toren{big ? ' of ＋ 10 torens' : ''} om te bouwen.</>}
         </p>
       )}
       {mode === 'pile' && <p className="mc-status muted">Wil je bouwen? Kies Hint.</p>}
