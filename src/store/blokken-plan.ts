@@ -51,6 +51,12 @@ export function knownTables(states: Record<SkillId, LearnerSkillState>): number[
   return known.length >= 2 ? known : []
 }
 
+/**
+ * Her workbook's level (groep 6, Cijferend delen): ladders up to 848 : 8,
+ * delen met nullen and 352 : 4 around it, stories with three-digit numbers.
+ */
+export const SCHOOL_REACH: Rung = 7
+
 /** Story numbers at her level: a table fact early on, her school's sums at the top. */
 export const storyRung = (reach: Rung): Rung => (reach >= 7 ? reach : reach === 6 ? 6 : reach >= 4 ? 4 : 3)
 

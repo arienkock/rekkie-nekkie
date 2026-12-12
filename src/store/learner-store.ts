@@ -44,7 +44,7 @@ import {
 } from '../storage/persistence'
 import { validateSnapshot } from '../storage/validate-snapshot'
 import { voidEmptyTestPages } from './repair-empty-pages'
-import { blokkenReach, knownTables, planBlokkenItem } from './blokken-plan'
+import { SCHOOL_REACH, blokkenReach, knownTables, planBlokkenItem } from './blokken-plan'
 import { MAX_RUNG, blokkenUnits, parseBlokkenVariant, type Rung } from '../generators/blokken'
 
 import { DEFAULT_TABLES, TABLES, tableKnown } from '../generators/multiplication-facts'
@@ -551,7 +551,7 @@ export class LearnerStore {
   startSession(
     mode: PracticeMode = 'curriculum',
     tables: number[] = DEFAULT_TABLES,
-    options: { lessonId?: string; proeftoetsId?: string } = {},
+    options: { lessonId?: string; proeftoetsId?: string; school?: boolean } = {},
   ): ExerciseSessionState | null {
     if (this.storageIssue) return null
     const validTables = [...new Set(tables)].filter((n) => TABLES.includes(n))
@@ -571,7 +571,8 @@ export class LearnerStore {
     this.sessionRecentSkills = []
     this.pendingSibling = null
     if (mode === 'blokken') {
-      this.blokkenReach = blokkenReach(this.snapshot.skills)
+      // "Zoals op school": straight to her workbook's level, or higher if she is.
+      this.blokkenReach = options.school ? Math.max(SCHOOL_REACH, blokkenReach(this.snapshot.skills)) as Rung : blokkenReach(this.snapshot.skills)
       this.blokkenTables = knownTables(this.snapshot.skills)
     }
     this.usage.currentPractice = {

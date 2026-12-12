@@ -45,13 +45,14 @@ export default function App() {
     document.documentElement.dataset.reducedMotion = reducedMotion ? 'true' : 'false'
   }, [reducedMotion])
 
-  const start = (mode: PracticeMode = store.practiceMode, options: { lessonId?: string; proeftoetsId?: string } = {}) => {
+  const start = (mode: PracticeMode = store.practiceMode, options: { lessonId?: string; proeftoetsId?: string; school?: boolean } = {}) => {
     if (store.storageIssue) return
     if (store.currentSession && !window.confirm('Je sessie is nog niet klaar. Wil je een nieuwe sessie beginnen?')) return
     if (store.proeftoetsPaused && !window.confirm('Je proeftoets is nog niet klaar. Wil je toch iets anders beginnen?')) return
     const selection = mode === 'tables' && tables.length === 0 ? store.selectedTables : tables
     const again = mode === 'lesson' ? { lessonId: options.lessonId ?? store.lessonId ?? undefined }
       : mode === 'proeftoets' ? { proeftoetsId: options.proeftoetsId ?? store.proeftoets?.id }
+      : mode === 'blokken' ? { school: options.school === true }
       : {}
     store.startSession(mode, selection, again)
     setView('exercise')
@@ -203,6 +204,10 @@ export default function App() {
                     {store.currentSession ? 'Nieuwe bloksessie' : 'Bouw en deel'}
                   </button>
                   <p className="muted">8 opgaven · klein naar groot</p>
+                  <button type="button" className="btn big" onClick={() => start('blokken', { school: true })}>
+                    Zoals op school
+                  </button>
+                  <p className="muted">Delen tot 999 · schat eerst · verhaaltjes</p>
                 </section>
               </div>
             </div>

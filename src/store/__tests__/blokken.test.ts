@@ -192,6 +192,18 @@ describe('Delen met blokken: no repeats, hints per step, built on her tables', (
     expect(store.snapshot.skills['DIV.ESTIMATE.Friendly']?.exposureCount ?? 0).toBeGreaterThan(0)
   })
 
+  it('starts at her school level when asked, and never lower than she already is', () => {
+    const store = new LearnerStore('blokken-school-start', new MemoryDriver(), new TestClock())
+    store.startSession('blokken', [], { school: true })
+    expect(store.blokkenReach).toBe(7)
+    expect(store.currentSession!.exercise.archetypeId).toBe('blokken-familie')
+    store.snapshot.skills['DIV.COLUMN.Partial'] = { ...newSkillState('DIV.COLUMN.Partial'), exposureCount: 3, masteryProbability: 0.8 }
+    store.startSession('blokken', [], { school: true })
+    expect(store.blokkenReach).toBe(8)
+    store.startSession('blokken')
+    expect(store.blokkenReach).toBe(8)
+  })
+
   it('builds on the tables she knows', () => {
     const states: LearnerSnapshot['skills'] = {}
     expect(knownTables(states)).toEqual([])
