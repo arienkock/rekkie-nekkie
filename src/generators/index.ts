@@ -28,6 +28,7 @@ import { CALENDAR_SKILLS, generateCalendar } from './calendar'
 import { MONEY_SKILLS, generateMoney } from './money'
 import { GRAPH_SKILLS, generateGraphs } from './graphs'
 import { generateTestBlock } from './test-block'
+import { BLOKKEN_ONLY_SKILLS, generateBlokken, isBlokkenOnlySkill, isBlokkenVariant } from './blokken'
 
 const family = (skills: string[], generator: Generator) => Object.fromEntries(skills.map((id) => [id, generator]))
 
@@ -70,11 +71,18 @@ const REGISTRY: Record<string, Generator> = {
   ...family(CALENDAR_SKILLS, generateCalendar),
   ...family(MONEY_SKILLS, generateMoney),
   ...family(GRAPH_SKILLS, generateGraphs),
+  ...family(BLOKKEN_ONLY_SKILLS, generateBlokken),
 }
 
 export const SUPPORTED_SKILLS: SkillId[] = Object.keys(REGISTRY)
 
-export const CURRICULUM_SKILLS = SUPPORTED_SKILLS.filter((id) => !isTableSkill(id))
+/** Skills Rekenen and the lessons may serve: not the tables or the blokken route's own skills. */
+export const CURRICULUM_SKILLS = SUPPORTED_SKILLS.filter((id) => !isTableSkill(id) && !isBlokkenOnlySkill(id))
+
+/** A route variant (Delen met blokken) picks its own generator for a shared skill. */
+function generatorFor(ctx: GeneratorContext): Generator | undefined {
+  return isBlokkenVariant(ctx.variant) ? generateBlokken : REGISTRY[ctx.primarySkillId]
+}
 
 export function hasGenerator(skillId: SkillId): boolean {
   return skillId in REGISTRY
@@ -86,7 +94,7 @@ export function hasGenerator(skillId: SkillId): boolean {
  * a fresh seed (invalid items are never shown, §4.1 selecting).
  */
 export function generateExercise(ctx: GeneratorContext): GeneratedExercise {
-  const generator = REGISTRY[ctx.primarySkillId]
+  const generator = generatorFor(ctx)
   if (!generator) throw new Error(`No generator registered for ${ctx.primarySkillId}`)
   const exercise = generator(ctx)
   validateGeneratedExercise(exercise)
@@ -117,7 +125,7 @@ export function validateGeneratedExercise(ex: GeneratedExercise): void {
  * book instruction, checked together at the end without help.
  */
 export function generateTestBlockFor(ctx: GeneratorContext, size?: number): GeneratedExercise {
-  const generator = REGISTRY[ctx.primarySkillId]
+  const generator = generatorFor(ctx)
   if (!generator) throw new Error(`No generator registered for ${ctx.primarySkillId}`)
   const block = generateTestBlock(ctx, generator, size)
   validateGeneratedExercise(block)

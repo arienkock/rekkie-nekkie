@@ -5,6 +5,7 @@
  * inputs, keeping a single evidence path.
  */
 import type { WidgetSpec } from '../domain/types'
+import { BlockTowers, Blokkie } from './BlockWidgets'
 import { BarChart, BarModel, Beaker, CalendarMonth, Coins, LineChart, Pyramid, Receipt, ScaleDial, SplitTable, Timetable } from './widgets-extra'
 
 // ---- Dispatcher ----
@@ -72,6 +73,12 @@ export function ExerciseWidget({ widget }: { widget: WidgetSpec | null }) {
       )
     case 'money-tray':
       return <MoneyTray price={(p.price as number) ?? 0} paid={(p.paid as number) ?? 0} />
+    case 'block-towers':
+      return <BlockTowers total={p.total as number} size={p.size as number} material={(p.material as string) ?? 'gras'}
+        mode={(p.mode as 'guided' | 'build' | 'pile' | 'built') ?? 'built'} />
+    case 'blokkie':
+      return <Blokkie say={p.say as string} material={(p.material as string) ?? 'gras'} happy={p.happy === true}
+        picture={p.picture as { total: number; size: number } | undefined} />
     default:
       return null
   }

@@ -1,7 +1,8 @@
 import type { DifficultyBand, ExerciseAnswer, PracticePurpose, Representation, ScaffoldTier } from '../domain/types'
 import type { SavedPractice } from '../domain/practice-types'
 
-export type PracticeMode = 'curriculum' | 'tables' | 'lesson' | 'proeftoets'
+/** 'blokken': Delen met blokken (docs/division-blocks-practice.md). */
+export type PracticeMode = 'curriculum' | 'tables' | 'lesson' | 'proeftoets' | 'blokken'
 export type AppScreen = 'home' | 'exercise' | 'progress' | 'path' | 'settings'
 export type ExerciseEnd = 'completed' | 'skipped' | 'stopped' | 'replaced' | 'interrupted'
 /** The one-tap answer to "Waarom sla je deze over?". 'no-reason' = she chose not to say. */

@@ -1972,3 +1972,50 @@ main > .path-view {
 }
 
 .pyramid .brick.empty { background: var(--surface-alt); }
+
+/* ---- Delen met blokken (docs/division-blocks-practice.md) ---- */
+.practice-blokken { grid-column: 1 / -1; background: linear-gradient(#7cc35a 0 10px, #fff 10px); border-color: #8a5a2b; }
+
+.block-towers { margin: 0.75rem 0; padding: 0.75rem; background: #eaf4ff; border: 3px solid #5b3a1e; border-radius: 6px; }
+.mc-title { font-weight: 700; margin-bottom: 0.5rem; }
+.mc-scene { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; min-height: 60px;
+  padding: 8px; background: linear-gradient(transparent calc(100% - 8px), #5aa83a calc(100% - 8px)); }
+.mc-built { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; }
+.mc-tower { display: inline-flex; flex-direction: column-reverse; }
+.mc-left { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; border: 2px dashed transparent; border-radius: 4px; }
+.mc-left.is-rest, .mode-built .mc-left { border-color: var(--warn); background: var(--warn-soft); }
+.mc-pile-blocks { display: flex; flex-wrap: wrap; gap: 2px; max-width: 260px; }
+.mc-pile-blocks.small { max-width: 300px; }
+.mc-more { font-weight: 600; align-self: center; margin-left: 4px; }
+.mc-caption { font-size: 0.8rem; text-align: center; line-height: 1.2; }
+.mc-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.mc-status { margin: 6px 0 0; }
+
+/* Pixel blocks: flat colours with a darker rim, drawn in CSS. */
+.mc-block { display: inline-block; width: 18px; height: 18px; box-sizing: border-box; border: 2px solid rgba(0, 0, 0, 0.35);
+  image-rendering: pixelated; }
+.mc-block.mc-small { width: 11px; height: 11px; border-width: 1px; }
+.mc-gras { background: linear-gradient(#5bb33b 0 35%, #8a5a2b 35%); }
+.mc-steen { background: #8e8e8e; box-shadow: inset 3px 3px 0 #a9a9a9, inset -3px -3px 0 #6f6f6f; }
+.mc-hout { background: repeating-linear-gradient(90deg, #a0723f 0 4px, #8a5f31 4px 6px); }
+.mc-zand { background: #e3d08c; box-shadow: inset 2px 2px 0 #f0e2a8, inset -2px -2px 0 #c9b46f; }
+.mc-ijs { background: #9fd3f2; box-shadow: inset 3px 3px 0 #d4eefb, inset -2px -2px 0 #6fb3dd; }
+.mc-small.mc-steen, .mc-small.mc-zand, .mc-small.mc-ijs { box-shadow: none; }
+.mc-chest-wrap { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+.mc-chest { width: 34px; height: 28px; box-sizing: border-box; border: 3px solid #3d2410;
+  background: linear-gradient(#8a5a2b 0 40%, #3d2410 40% 50%, #a26a33 50%);
+  position: relative; }
+.mc-chest::after { content: ''; position: absolute; left: 12px; top: 8px; width: 5px; height: 7px; background: #d9d9d9; border: 1px solid #555; }
+
+.blokkie { margin: 0.5rem 0; }
+.blokkie-row { display: flex; gap: 12px; align-items: flex-start; }
+.blokkie-avatar { display: flex; flex-direction: column; align-items: center; flex: none; }
+.blokkie-face { width: 72px; height: 72px; }
+.blokkie-name { font-weight: 700; font-size: 0.85rem; }
+.blokkie-bubble { position: relative; margin: 0; padding: 0.75rem 1rem; background: #fff; border: 3px solid #5b3a1e;
+  border-radius: 6px; font-size: 1.05rem; }
+.blokkie-bubble::before { content: ''; position: absolute; left: -12px; top: 18px; border: 6px solid transparent; border-right-color: #5b3a1e; }
+
+.theme-blokken .exercise-card { border: 3px solid #5b3a1e; border-radius: 6px; }
+.theme-blokken .choice-inputs { flex-direction: column; align-items: stretch; }
+.theme-blokken .choice-option { text-align: left; white-space: normal; }

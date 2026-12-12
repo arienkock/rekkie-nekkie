@@ -274,6 +274,16 @@ export const KNOWLEDGE_GRAPH: KnowledgeGraphNode[] = [
     'Ik kan zeggen wat de rest betekent in de oorspronkelijke eenheid.',
     'Interprets the remainder in original units and checks its bound.',
     ['DIV.REMAINDER.Compute', 'META.ANSWER.Unit'], []),
+  // Delen met blokken only (docs/division-blocks-practice.md): never served by
+  // Rekenen or a lesson, like the tables.
+  node('DIV.REMAINDER.Chunk', [MD], 'div-remainder', 'Grote getallen delen',
+    'Ik kan 157 : 6 uitrekenen door eerst 10 groepjes tegelijk te nemen.',
+    'Divides two- and three-digit numbers by a single digit with remainder by chunking ten groups at a time.',
+    ['DIV.REMAINDER.Compute', 'MUL.SCALE.OneFactor'], []),
+  node('DIV.REMAINDER.Explain', [MD], 'div-remainder', 'Delen uitleggen',
+    'Ik kan aan iemand anders uitleggen hoe delen met rest werkt, en een fout verbeteren.',
+    'Chooses correct explanations of division with remainder, including diagnosing a peer error and checking with q × d + r.',
+    ['DIV.REMAINDER.Compute'], []),
 
   // ---------- E. Tijd en geld ----------
   node('TIME.UNIT.HourMinute', [TG], 'time-units', '1 uur = 60 minuten',

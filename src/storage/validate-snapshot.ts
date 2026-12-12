@@ -59,7 +59,7 @@ export function validateSnapshot(value: unknown): asserts value is LearnerSnapsh
   }
   if (value.practice != null) {
     const practice = value.practice
-    require(record(practice) && ['curriculum', 'tables', 'lesson', 'proeftoets'].includes(String(practice.mode)))
+    require(record(practice) && ['curriculum', 'tables', 'lesson', 'proeftoets', 'blokken'].includes(String(practice.mode)))
     for (const key of ['selectedTables', 'proeftoetsResults', 'itemPurposes', 'results', 'recentSkills']) require(Array.isArray(practice[key]))
     require(finite(practice.itemsDone) && Number(practice.itemsDone) >= 0)
     if (practice.exercise != null) {

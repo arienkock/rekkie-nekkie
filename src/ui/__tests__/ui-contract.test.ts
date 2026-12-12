@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateExercise, generateTestBlockFor, SUPPORTED_SKILLS } from '../../generators'
 import type { GeneratedExercise, ScaffoldTier, WidgetSpec } from '../../domain/types'
+import { RUNG_SKILL, ladderVariant } from '../../generators/blokken'
 
 const KNOWN_WIDGETS: WidgetSpec['type'][] = [
   'multiplication-array',
@@ -28,6 +29,8 @@ const KNOWN_WIDGETS: WidgetSpec['type'][] = [
   'bar-model',
   'pyramid',
   'split-table',
+  'block-towers',
+  'blokkie',
 ]
 
 const KNOWN_ANSWER_KINDS = ['integer', 'text', 'time', 'quotient-remainder', 'digits', 'money', 'choice', 'counts']
@@ -52,6 +55,8 @@ const REQUIRED_WIDGET_PROPS: Record<WidgetSpec['type'], string[]> = {
   'bar-model': [],
   pyramid: ['rows'],
   'split-table': ['factor', 'parts'],
+  'block-towers': ['total', 'size', 'material', 'mode'],
+  blokkie: ['say', 'material'],
 }
 
 interface Case {
@@ -79,6 +84,20 @@ function allCases(): Case[] {
           } catch {
             // Constraint-violating requests are legitimately rejected.
           }
+        }
+      }
+    }
+  }
+  // Delen met blokken: every ladder at every tier.
+  for (const top of [1, 2, 3, 4, 5] as const) {
+    for (const tier of ['S0', 'S1', 'S2', 'S3'] as const) {
+      for (let i = 0; i < 6; i++) {
+        // Like the session runner: a constraint failure retries with a fresh seed.
+        for (let attempt = 0; attempt < 6; attempt++) {
+          try {
+            out.push({ tier, ex: generateExercise({ seed: `ui-ladder:${top}:${tier}:${i}:${attempt}`, tier, band: 'standard', purpose: 'free', primarySkillId: RUNG_SKILL[top], variant: ladderVariant(top) }) })
+            break
+          } catch { /* fresh seed */ }
         }
       }
     }

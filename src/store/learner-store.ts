@@ -44,6 +44,8 @@ import {
 } from '../storage/persistence'
 import { validateSnapshot } from '../storage/validate-snapshot'
 import { voidEmptyTestPages } from './repair-empty-pages'
+import { blokkenReach, planBlokkenItem } from './blokken-plan'
+import type { Rung } from '../generators/blokken'
 
 import { DEFAULT_TABLES, TABLES, tableKnown } from '../generators/multiplication-facts'
 import type { ProeftoetsGroupResult, SessionResult } from '../domain/practice-types'
@@ -122,7 +124,9 @@ export class LearnerStore {
   sessionRecentSkills: SkillId[] = []
   /** After a revealed answer: serve one fresh item of the same skill and
    *  tier next ("Nu jij"), so a reveal never ends the practice. */
-  private pendingSibling: { skillId: SkillId; tier: ScaffoldTier; usageId: string } | null = null
+  private pendingSibling: { skillId: SkillId; tier: ScaffoldTier; usageId: string; variant?: string } | null = null
+  /** Delen met blokken: how far her ladders reach this session (set at its start). */
+  blokkenReach: Rung = 2
   /** Lesson practice: the lesson whose skills this session draws from. */
   lessonId: string | null = null
   /** Practice test in progress (or just finished, for the summary). */
@@ -414,6 +418,7 @@ export class LearnerStore {
     this.pendingSibling = null
     this.lastSelectionExplanation = ''
     this.selectedTables = [...DEFAULT_TABLES]
+    this.blokkenReach = 2
   }
 
   private capturePractice(): void {
@@ -425,7 +430,10 @@ export class LearnerStore {
       exercise = { recipe: generated.recipe!, signature: exerciseSignature(generated), session: state }
     }
     this.snapshot.practice = {
-      mode: this.practiceMode, selectedTables: this.selectedTables, lessonId: this.lessonId,
+      ...(this.practiceMode === 'blokken'
+        ? { mode: 'lesson' as const, track: 'blokken' as const, blokkenReach: this.blokkenReach }
+        : { mode: this.practiceMode }),
+      selectedTables: this.selectedTables, lessonId: this.lessonId,
       proeftoetsId: this.proeftoets?.id ?? null, proeftoetsResults: this.proeftoetsResults,
       itemPurposes: this.sessionItemPurposes, itemsDone: this.sessionItemsDone, results: this.sessionResults,
       recentSkills: this.sessionRecentSkills, pendingSibling: this.pendingSibling,
@@ -437,7 +445,8 @@ export class LearnerStore {
     const saved = this.snapshot.practice
     const trace = this.usage.activeExercise
     if (!saved || !this.usage.currentPractice) return
-    this.practiceMode = saved.mode
+    this.practiceMode = saved.track === 'blokken' ? 'blokken' : saved.mode
+    if (saved.track === 'blokken') this.blokkenReach = Math.max(1, Math.min(5, Math.round(Number(saved.blokkenReach) || 2))) as Rung
     this.selectedTables = saved.selectedTables
     this.lessonId = saved.lessonId
     this.proeftoets = saved.proeftoetsId ? proeftoetsById(saved.proeftoetsId) : null
@@ -555,6 +564,7 @@ export class LearnerStore {
     this.sessionResults = []
     this.sessionRecentSkills = []
     this.pendingSibling = null
+    if (mode === 'blokken') this.blokkenReach = blokkenReach(this.snapshot.skills)
     this.usage.currentPractice = {
       id: `practice-${randomSeed()}`, startedAt: new Date(this.clock.now()).toISOString(), endedAt: null,
       mode, lessonId: this.lessonId, proeftoetsId: this.proeftoets?.id ?? null,
@@ -577,10 +587,18 @@ export class LearnerStore {
     const sibling = this.pendingSibling
     this.pendingSibling = null
     const lesson = this.practiceMode === 'lesson' && this.lessonId ? lessonById(this.lessonId) : null
+    const blokken = this.practiceMode === 'blokken'
+    const planned = blokken && !sibling ? planBlokkenItem(this.sessionItemsDone, this.blokkenReach) : null
+    // A route variant (Delen met blokken) asks the generator for its own item shape.
+    const variant = sibling ? sibling.variant : planned?.variant
     const selection = sibling ? {
       skillId: sibling.skillId,
       purpose: 'growth' as const,
       explanationNl: 'Nu jij: eentje zoals net, maar dan zelf.',
+    } : planned ? {
+      skillId: planned.skillId,
+      purpose: 'growth' as const,
+      explanationNl: planned.explanationNl,
     } : selectNextSkill(
       {
         skills: {
@@ -641,12 +659,14 @@ export class LearnerStore {
     for (let attempt = 0; attempt < 6 && !exercise; attempt++) {
       try {
         // S3 is the test format: a block of book-format items without help.
-        const candidate = (tier === 'S3' ? generateTestBlockFor : generateExercise)({
+        // A blokken ladder is already a page of its own: never a block.
+        const candidate = (tier === 'S3' && !blokken ? generateTestBlockFor : generateExercise)({
           seed: `${selection.skillId}:${this.snapshot.revision}:${this.sessionItemsDone}:${attempt}:${randomSeed()}`,
           tier,
           band,
           purpose: selection.purpose,
           primarySkillId: selection.skillId,
+          ...(variant ? { variant } : {}),
         })
         const repeated = this.snapshot.recentExerciseFingerprints.slice(-20).includes(candidate.fingerprint)
         if (!repeated || attempt === 5) exercise = candidate
@@ -665,6 +685,7 @@ export class LearnerStore {
           band: 'standard',
           purpose: 'free',
           primarySkillId: selection.skillId,
+          ...(variant ? { variant } : {}),
         })
       } catch {
         exercise = null
@@ -1129,7 +1150,7 @@ export class LearnerStore {
     // A reveal is followed by one sibling item, but a revealed sibling is not,
     // so help can never trap her in a loop of the same skill.
     if (revealed && applied && !session.isSibling) {
-      this.pendingSibling = { skillId: ex.primarySkillId, tier: session.currentScaffold, usageId }
+      this.pendingSibling = { skillId: ex.primarySkillId, tier: session.currentScaffold, usageId, ...(ex.recipe?.variant ? { variant: ex.recipe.variant } : {}) }
     }
 
     // Freshness is derived state (docs §5.3.2): recompute after committing

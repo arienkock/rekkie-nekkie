@@ -19,7 +19,13 @@ export interface SessionResult {
 /** JSON only: validators are regenerated, then checked against the original
  * exercise signature before any saved answers or evidence can be resumed. */
 export interface SavedPractice {
+  /** Delen met blokken is saved as 'lesson' without a lesson, plus `track`:
+   *  the previous app version rejects a mode it does not know, and reads
+   *  this as a plain Rekenen session (its exercise is then not restored). */
   mode: PracticeMode
+  track?: 'blokken'
+  /** Delen met blokken: the reach the session's ladders are planned around. */
+  blokkenReach?: number
   selectedTables: number[]
   lessonId: string | null
   proeftoetsId: string | null
@@ -28,7 +34,7 @@ export interface SavedPractice {
   itemsDone: number
   results: SessionResult[]
   recentSkills: string[]
-  pendingSibling: { skillId: string; tier: ScaffoldTier; usageId: string } | null
+  pendingSibling: { skillId: string; tier: ScaffoldTier; usageId: string; variant?: string } | null
   selectionExplanation: string
   exercise: {
     recipe: ExerciseRecipe

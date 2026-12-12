@@ -149,7 +149,8 @@ export default function App() {
                 <div className="resume-practice">
                   <p>Je bent bezig met {store.practiceMode === 'tables' ? `de tafels van ${store.selectedTables.join(', ')}`
                     : store.practiceMode === 'lesson' && store.lessonId ? lessonById(store.lessonId)?.titleNl
-                    : store.practiceMode === 'proeftoets' ? store.proeftoets?.titleNl : 'rekenen'}.</p>
+                    : store.practiceMode === 'proeftoets' ? store.proeftoets?.titleNl
+                    : store.practiceMode === 'blokken' ? 'Delen met blokken' : 'rekenen'}.</p>
                   <button type="button" className="btn primary" onClick={resume}>
                     ▶ Ga verder met je sessie
                   </button>
@@ -190,6 +191,18 @@ export default function App() {
                     {store.currentSession ? 'Nieuwe tafelsessie' : 'Oefen tafels'}
                   </button>
                   <p className="muted">8 opgaven · op jouw niveau</p>
+                </section>
+                <section className="practice-choice practice-blokken">
+                  <span className="practice-icon" aria-hidden>🧱</span>
+                  <h2>Delen met blokken</h2>
+                  <p>
+                    Bouw torens van blokken: hoeveel torens, en hoeveel blijven er over?
+                    Van kleine naar grote getallen. En leg het uit aan Blokkie!
+                  </p>
+                  <button type="button" className="btn primary big" onClick={() => start('blokken')}>
+                    {store.currentSession ? 'Nieuwe bloksessie' : 'Bouw en deel'}
+                  </button>
+                  <p className="muted">8 opgaven · klein naar groot</p>
                 </section>
               </div>
             </div>

@@ -3,12 +3,17 @@ import { KNOWLEDGE_GRAPH } from '../knowledge-graph'
 import { LEARNING_PATH, PROEFTOETSEN, currentLessons, lessonById, lessonComplete, pathSkills } from '../learning-path'
 import { newSkillState } from '../../engine/evidence'
 import { generateTestBlockFor, hasGenerator } from '../../generators'
+import { BLOKKEN_ONLY_SKILLS } from '../../generators/blokken'
 import type { LearnerSkillState } from '../types'
 
 describe('learning path', () => {
-  it('places every skill of the knowledge graph on the path (no gaps)', () => {
+  it('places every skill of the knowledge graph on the path (no gaps), except the blokken route\'s own', () => {
     const onPath = new Set(pathSkills())
-    expect(KNOWLEDGE_GRAPH.map((n) => n.id).filter((id) => !onPath.has(id))).toEqual([])
+    expect(KNOWLEDGE_GRAPH.map((n) => n.id).filter((id) => !onPath.has(id))).toEqual(BLOKKEN_ONLY_SKILLS)
+  })
+
+  it('never puts a blokken-only skill in a lesson', () => {
+    for (const id of BLOKKEN_ONLY_SKILLS) expect(pathSkills()).not.toContain(id)
   })
 
   it('only lists skills that exist and can be practised', () => {

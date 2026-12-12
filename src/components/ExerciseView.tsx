@@ -16,7 +16,7 @@
  *    silently swapped to that step.
  */
 import { useEffect, useRef, useState } from 'react'
-import type { AnswerType, ExerciseAnswer, ExerciseFeedback, ExerciseSessionState, ExerciseWorkState, GeneratedExercise, GeneratedStep, StepValidation } from '../domain/types'
+import type { AnswerType, WidgetSpec, ExerciseAnswer, ExerciseFeedback, ExerciseSessionState, ExerciseWorkState, GeneratedExercise, GeneratedStep, StepValidation } from '../domain/types'
 import type { LearnerStore } from '../store/learner-store'
 import type { SkipReason } from '../analytics/types'
 import { getSkill } from '../domain/knowledge-graph'
@@ -178,10 +178,10 @@ function ItemView({ store }: { store: LearnerStore }) {
   const firstTryCount = session.steps.filter((r) => r.outcome === 'correct').length
 
   return (
-    <div className="exercise-view">
+    <div className={`exercise-view${store.practiceMode === 'blokken' ? ' theme-blokken' : ''}`}>
       <header className="exercise-header">
         <div className="session-progress">
-          {store.practiceMode === 'tables' ? 'Tafels · ' : ''}Opgave {itemNumber} van {target}
+          {store.practiceMode === 'tables' ? 'Tafels · ' : store.practiceMode === 'blokken' ? '🧱 Blokken · ' : ''}Opgave {itemNumber} van {target}
           <span className="progress-dots" aria-hidden>
             {Array.from({ length: target }, (_, i) => (
               <span
@@ -217,7 +217,8 @@ function ItemView({ store }: { store: LearnerStore }) {
           <h2 className="exercise-title">{skill.titleNl}</h2>
           <p className="exercise-instruction">{exercise.instructionNl}</p>
 
-          <ExerciseWidget widget={visibleExerciseWidget(session, allSolved)} />
+          {/* Keyed by step: a rung's own blocks start unbuilt. */}
+          <ExerciseWidget key={step.widget ? step.id : 'exercise'} widget={visibleExerciseWidget(session, allSolved, stepIndex)} />
         </div>
 
         <div className="exercise-work">
@@ -481,14 +482,14 @@ export function StepInput({
       return (
         <div className="qr-inputs">
           <label>
-            Uitkomst{' '}
+            {step.answerType.quotientUnit ?? 'Uitkomst'}{' '}
             <input
               className={mark.trim()}
               inputMode="numeric"
               value={String(map.quotient ?? '')}
               onChange={(e) => onChange({ ...map, quotient: e.target.value })}
               onKeyDown={onKeyDown}
-              aria-label="Uitkomst"
+              aria-label={step.answerType.quotientUnit ?? 'Uitkomst'}
             />
           </label>
           <label>
@@ -537,12 +538,31 @@ function placeholderFor(step: GeneratedStep): string {
 }
 
 
-/** Independent facts hide the model; help and feedback restore the full array. */
-export function visibleExerciseWidget(session: ExerciseSessionState, solved: boolean) {
+/** Independent facts hide the model; help and feedback restore the full array.
+ *  A step with its own picture (a blokken rung, Blokkie's question) shows it. */
+export function visibleExerciseWidget(session: ExerciseSessionState, solved: boolean, stepIndex = session.work.stepIndex) {
+  const step = session.exercise.steps[stepIndex]
+  if (step?.widget) {
+    const stepSolved = solved || session.work.solved[stepIndex] === true
+    return stepWidget(step.widget, stepSolved, session.hintLevel > 0)
+  }
   const widget = session.exercise.widget
   if (widget?.type !== 'multiplication-array') return widget
   const helpVisible = session.hintLevel > 0 || solved
   if (helpVisible) return { ...widget, props: { ...widget.props, mode: 'array' } }
   if (session.currentScaffold === 'S2' || session.currentScaffold === 'S3') return null
+  return widget
+}
+
+/** Blocks: a loose pile can be built after a hint, and a solved rung shows its towers and rest.
+ *  Blokkie smiles once it has been explained. */
+function stepWidget(widget: WidgetSpec, solved: boolean, helped: boolean): WidgetSpec {
+  if (widget.type === 'block-towers') {
+    if (solved) return { ...widget, props: { ...widget.props, mode: 'built' } }
+    if (helped && widget.props.mode === 'pile') return { ...widget, props: { ...widget.props, mode: 'build' } }
+  }
+  if (widget.type === 'blokkie' && solved) {
+    return { ...widget, props: { ...widget.props, happy: true, say: widget.props.thanks ?? widget.props.say } }
+  }
   return widget
 }

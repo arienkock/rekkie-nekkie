@@ -31,6 +31,12 @@ Every skill in the knowledge graph has exercises from guided practice up to
 the test format (*toetsvorm*), ordered by the lessons of the workbook, with
 practice tests per blok. See [docs/learning-path.md](docs/learning-path.md).
 
+## 🧱 Delen met blokken
+
+A separate route for division with remainders: ladders from small to large
+numbers with buildable block towers, and explaining it to Blokkie. See
+[docs/division-blocks-practice.md](docs/division-blocks-practice.md).
+
 ## 📚 Curriculum Documentation & Analysis
 
 The full curriculum for the four thematic units has been analyzed and cataloged:
