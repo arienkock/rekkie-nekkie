@@ -149,10 +149,10 @@ export function TimesStrip({ total, size, mode }: { total: number; size: number;
       : `${q} × ${size} = ${q * size}, rest ${r}`
     if (chunk && tens !== null) {
       if (tens * size > total) return `${tens} × ${size} = ${tens * size} is meer dan ${total}: te veel.`
-      if (ones === null) return `${tens} × ${size} = ${tens * size} past. Dan blijft er ${room} over. Welke keer ${size} past daarin?`
+      if (ones === null) return `${tens} × ${size} = ${tens * size} past. Dan blijft er ${room} over. Hoe vaak past ${size} daarin?`
     }
     const k = ones
-    if (k === null) return chunk ? `Tik eerst een tiental: welke past in ${total}?` : `Tik de keersom die past in ${total}.`
+    if (k === null) return chunk ? `Tik eerst in de rij 10 ×, 20 ×, …: welke past in ${total}?` : `Tik de grootste keersom die past in ${total}.`
     const limit = chunk ? room : total
     if (k * size > limit) return `${k} × ${size} = ${k * size} is meer dan ${limit}: te veel.`
     return `${k} × ${size} = ${k * size} past in ${limit}. Past er nog een keer ${size} bij?`

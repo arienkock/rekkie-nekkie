@@ -53,8 +53,8 @@ Divisors are one of her known tables three times in four.
 - S2: numbers only; the strip after a hint. S3: the bare sum.
 
 **Hints per step**: every rung and family sum has its own three hints, which
-walk through its multiplication: "Welke keer 5 komt het dichtst bij 23, zonder
-erboven? □ × 5" → "De tafel van 5: 3 × 5 = 15, 4 × 5 = 20, 5 × 5 = 25" →
+walk through its multiplication: "Hoe vaak past 5 in 23? Zoek in de tafel van 5 het
+grootste getal dat niet boven 23 komt." → "De tafel van 5: 3 × 5 = 15, 4 × 5 = 20, 5 × 5 = 25" →
 "4 × 5 = 20. Hoeveel blijft er dan over van 23?". Presses count per step, so
 the next rung starts at its own first hint; the item's hint level (evidence,
 reveal) is the highest of its steps. Wrong answers are answered with the

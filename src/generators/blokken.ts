@@ -163,7 +163,7 @@ export function divisionHints({ N, d, q, r }: DivisionProblem): string[] {
     const left = N - tens * d
     return [
       `Begin met tientallen: 10 × ${d} = ${10 * d}, 20 × ${d} = ${20 * d}, 30 × ${d} = ${30 * d}. Welke past nog in ${N}?`,
-      `${tens} × ${d} = ${tens * d}. Dan blijven er ${left} over. Welke keer ${d} past in ${left}?`,
+      `${tens} × ${d} = ${tens * d}. Dan blijven er ${left} over. Hoe vaak past ${d} in ${left}?`,
       `${ones} × ${d} = ${ones * d}. Samen ${tens} + ${ones} = ${q} keer ${d}. Hoeveel blijft er over van ${left}?`,
     ]
   }
@@ -171,8 +171,8 @@ export function divisionHints({ N, d, q, r }: DivisionProblem): string[] {
   return [
     r === 0
       ? `Je kent de tafel van ${d}. Welk getal keer ${d} is ${N}? □ × ${d} = ${N}`
-      : `Je kent de tafel van ${d}. Welke keer ${d} komt het dichtst bij ${N}, zonder erboven? □ × ${d}`,
-    `De tafel van ${d}: ${near}. Welke past bij ${N}?`,
+      : `Hoe vaak past ${d} in ${N}? Zoek in de tafel van ${d} het grootste getal dat niet boven ${N} komt.`,
+    r === 0 ? `De tafel van ${d}: ${near}. Welke is precies ${N}?` : `De tafel van ${d}: ${near}. Welke is het grootst zonder boven ${N} te komen?`,
     r === 0 ? `${q} × ${d} = ${N}. Dus ${N} : ${d} = ?` : `${q} × ${d} = ${q * d}. Hoeveel blijft er dan over van ${N}?`,
   ]
 }
@@ -252,8 +252,8 @@ function ladder(ctx: GeneratorContext, rng: SeededRng, top: Rung, tables: readon
   return makeExercise(ctx, rng, {
     archetypeId: 'blokken-ladder',
     instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit
-      : ctx.tier === 'S0' ? 'Bouw torens. Elke toren is een keer meer: 1 × , 2 × , 3 × … Van klein naar groot!'
-        : 'Delen is terugrekenen met de tafel: welke keer past erin? Van klein naar groot!',
+      : ctx.tier === 'S0' ? 'Bouw torens. Bij elke toren staat de keersom: 1 ×, 2 ×, 3 × … Van klein naar groot!'
+        : 'Delen is terugrekenen met de tafel: hoe vaak past het erin? Van klein naar groot!',
     steps,
     widget: null,
     supportingSkillIds: [...new Set(steps.map((s) => s.skillTarget.skillId).filter((id) => id !== ctx.primarySkillId))],
@@ -402,7 +402,7 @@ const EASY: Template[] = [
       say: `Ik weet dat ${q} × ${d} = ${N}. Helpt dat bij ${N} : ${d}?`,
       answer: `Ja! ${N} : ${d} = ${q}, want ${q} × ${d} = ${N}.`,
       ok: `Wauw, dus als ik de keersom ken, ken ik de deelsom ook!`,
-      wrong: [{ text: `Nee, delen is iets heel anders dan keer.`, reply: `Maar ${q} groepjes van ${d} zijn toch ${N}? Dan passen er ${q} keer ${d} in ${N}.` }],
+      wrong: [{ text: `Nee, delen is iets heel anders dan keersommen.`, reply: `Maar ${q} groepjes van ${d} zijn toch ${N}? Dan passen er ${q} keer ${d} in ${N}.` }],
     }
   },
   (rng, t) => {
@@ -451,7 +451,7 @@ const MEDIUM: Template[] = [
     const d = divisor(rng, 3, 9, t); const q = rng.pick([3, 4, 5, 6, 7, 8, 9].filter((n) => n !== d)); const N = q * d
     return {
       say: `Hoe weet ik ${N} : ${d} zonder te tellen?`,
-      answer: `Zoek welk getal keer ${d} ${N} is: ${q} × ${d} = ${N}.`,
+      answer: `Kijk in de tafel van ${d}: ${q} × ${d} = ${N}.`,
       ok: `${q}! De tafel van ${d} helpt me bij delen door ${d}.`,
       wrong: [
         { text: `Steeds 1 eraf halen en tellen: ${N}, ${N - 1}, ${N - 2} …`, reply: `Dat duurt heel lang, en dan weet ik nog niet hoe vaak ${d} erin past.` },
@@ -563,7 +563,7 @@ const HARD: Template[] = [
       wrong: [
         { text: `${N} × ${d} = ${N * d}`, reply: `${N * d}? Dat is veel meer dan ${N}.` },
         { text: `${q} + ${d} = ${q + d}`, reply: `Plussen hoort niet bij deze familie.` },
-        { text: `${q} × ${N} = ${q * N}`, reply: `Dan zit ${N} er twee keer in. De uitkomst moet ${N} zijn.` },
+        { text: `${q} × ${N} = ${q * N}`, reply: `${q * N}? Dat is veel meer dan ${N}.` },
       ],
     }
   },
@@ -572,11 +572,11 @@ const HARD: Template[] = [
     return {
       say: `Ik moet ${big.N} : ${big.d} doen. Dat zijn veel blokken! Waar begin ik?`,
       answer: `Eerst 10 keer: 10 × ${big.d} = ${10 * big.d}.`,
-      ok: `Slim! Dan houd ik ${big.N - 10 * big.d} over, en daar zoek ik de rest van de tafel bij.`,
+      ok: `Slim! Dan houd ik ${big.N - 10 * big.d} over. Daarvoor gebruik ik de tafel van ${big.d}.`,
       wrong: [
-        { text: `Eerst 1 keer: ${big.N} − ${big.d} = ${big.N - big.d}.`, reply: `Eén keer per keer? Dat duurt zo lang!` },
+        { text: `Eerst 1 keer: ${big.N} − ${big.d} = ${big.N - big.d}.`, reply: `Steeds maar één ${big.d} eraf? Dat duurt zo lang!` },
         { text: `Eerst 100 keer: 100 × ${big.d} = ${100 * big.d}.`, reply: `${100 * big.d}? Zoveel heb ik niet!` },
-        { text: `Eerst keer: ${big.N} × ${big.d} = ${big.N * big.d}.`, reply: `Keer maakt het alleen maar meer. Ik wil weten hoe vaak ${big.d} erin past.` },
+        { text: `Eerst ${big.N} × ${big.d} = ${big.N * big.d}.`, reply: `Keer maakt het alleen maar meer. Ik wil weten hoe vaak ${big.d} erin past.` },
       ],
     }
   },
@@ -597,8 +597,8 @@ function explainWhole(rng: SeededRng, material: string, ctx: GeneratorContext, t
     ok: `10 keer ${d} is ${10 * d}. Dan heb ik er nog ${left}.`,
     wrong: [
       { text: `Eerst 100 keer: 100 × ${d} = ${100 * d}.`, reply: `${100 * d}? Zoveel heb ik niet!` },
-      { text: `Eerst 1 keer: ${N} − ${d} = ${N - d}.`, reply: `Eén keer per keer? Dat duurt zo lang!` },
-      { text: `Eerst keer: ${N} × ${d} = ${N * d}.`, reply: `Keer maakt het meer. Ik wil weten hoe vaak ${d} erin past.` },
+      { text: `Eerst 1 keer: ${N} − ${d} = ${N - d}.`, reply: `Steeds maar één ${d} eraf? Dat duurt zo lang!` },
+      { text: `Eerst ${N} × ${d} = ${N * d}.`, reply: `Keer maakt het meer. Ik wil weten hoe vaak ${d} erin past.` },
     ],
   } : {
     say: `Leg me helemaal uit hoe ${N} : ${d} gaat. Wat doe ik eerst?`,
@@ -616,7 +616,7 @@ function explainWhole(rng: SeededRng, material: string, ctx: GeneratorContext, t
     ok: `Dus 10 + ${k} = ${q} keer ${d}, en ${r} over!`,
     wrong: [
       { text: `Nog 10 × ${d} = ${10 * d}, en niets over.`, reply: `${10 * d} is meer dan ${left}.` },
-      { text: `Niets meer: de ${left} zijn de rest.`, reply: `Maar in ${left} past nog vaak ${d}!` },
+      { text: `Niets meer: de ${left} zijn de rest.`, reply: `Maar in ${left} past nog een paar keer ${d}!` },
       { text: `Nog ${k + 1} × ${d} = ${(k + 1) * d}, en 0 over.`, reply: `${(k + 1) * d} is meer dan ${left}.` },
     ],
   } : {
@@ -644,9 +644,9 @@ function explainWhole(rng: SeededRng, material: string, ctx: GeneratorContext, t
 }
 
 const EXPLAIN_HINTS = [
-  'Denk aan de keersom: welk getal keer het deelgetal past erin?',
+  'Denk aan de keersom: hoe vaak past de deler erin?',
   'De rest is altijd kleiner dan het getal waardoor je deelt. Anders past er nog een keer in.',
-  'Controleer met een keersom: uitkomst × deelgetal + rest = het grote getal.',
+  'Controleer met een keersom: uitkomst × deler + rest = het getal waarmee je begon.',
 ]
 
 function explain(ctx: GeneratorContext, rng: SeededRng, tables: readonly number[]): GeneratedExercise {
@@ -700,7 +700,7 @@ function single(ctx: GeneratorContext, rng: SeededRng): GeneratedExercise {
   const material = rng.pick(MATERIALS)
   return makeExercise(ctx, rng, {
     archetypeId: 'blokken-ladder',
-    instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit : 'Begin met 10 keer tegelijk. Hoe vaak past het erin, en wat blijft er over?',
+    instructionNl: ctx.tier === 'S3' ? BOOK.rekenUit : 'Begin met 10 × de deler, dat gaat snel. Hoe vaak past hij erin, en wat blijft er over?',
     steps: [rungStep({ id: 'answer', p, material, skill: CHUNK_SKILL, role: 'primary', tier: ctx.tier })],
     widget: null,
     supportingSkillIds: [],
